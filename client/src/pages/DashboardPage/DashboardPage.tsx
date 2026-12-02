@@ -88,7 +88,7 @@ export default function DashboardPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // 内容放不下时自动循环滚动；放得下时贴顶排列，剩余高度由两组按可伸缩比例撑满
+  // 内容放不下时无缝循环滚动（两份内容，上移一份的高度）；放得下时贴顶排列并撑满
   useEffect(() => {
     const adjust = () => {
       const stage = stageRef.current;
@@ -104,9 +104,15 @@ export default function DashboardPage() {
         track.style.animation = 'none';
         track.style.transform = 'none';
       } else {
-        stage.style.setProperty('--shift', `-${h}px`);
+        // 两份内容首尾相接，上移 50%（即一份内容高度）后无留白衔接
         const duration = Math.max(18, h / 36);
-        track.style.animation = `yf-marquee ${duration}s linear infinite`;
+        if (track.style.animationName === 'yf-marquee') {
+          // 已在滚动中：只更新时长，避免每 60 秒刷新时跳回开头
+          track.style.animationDuration = `${duration}s`;
+        } else {
+          track.style.animation = `yf-marquee ${duration}s linear infinite`;
+        }
+        track.style.transform = '';
       }
     };
     adjust();
@@ -122,6 +128,27 @@ export default function DashboardPage() {
   const overallColor = data ? statusColor(data.overall.status)[1] : undefined;
   const burnStatus = data && data.base > 0 ? (data.burn.rate / data.base < 0.83 ? 'danger' : data.burn.rate / data.base <= 0.9 ? 'warn' : 'ok') : 'ok';
   const calStatus = data && data.base > 0 ? (data.cal.rate / data.base < 0.83 ? 'danger' : data.cal.rate / data.base <= 0.9 ? 'warn' : 'ok') : 'ok';
+
+  const groups = data ? (
+    <>
+      {data.burnStations.length > 0 && (
+        <div className="yf-group">
+          <div className="yf-group-title">烧录</div>
+          <div className="yf-grid">
+            {data.burnStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
+          </div>
+        </div>
+      )}
+      {data.calStations.length > 0 && (
+        <div className="yf-group">
+          <div className="yf-group-title">标定</div>
+          <div className="yf-grid">
+            {data.calStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
+          </div>
+        </div>
+      )}
+    </>
+  ) : null;
 
   return (
     <div className="yf-page" onClick={() => setDetail(null)}>
@@ -150,26 +177,11 @@ export default function DashboardPage() {
           <div className="yf-content" ref={contentRef}>
             {error && <div className="yf-error">MES 数据获取失败：{error}（60 秒后自动重试）</div>}
             {!data && !error && <div className="yf-error">正在从 MES 获取当班工单数据…</div>}
-            {data && (
-              <>
-                {data.burnStations.length > 0 && (
-                  <div className="yf-group">
-                    <div className="yf-group-title">烧录</div>
-                    <div className="yf-grid">
-                      {data.burnStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
-                    </div>
-                  </div>
-                )}
-                {data.calStations.length > 0 && (
-                  <div className="yf-group">
-                    <div className="yf-group-title">标定</div>
-                    <div className="yf-grid">
-                      {data.calStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
+            {groups}
+          </div>
+          {/* 无缝循环用的第二份内容；内容放得下时由 CSS 隐藏 */}
+          <div className="yf-content yf-clone" aria-hidden="true">
+            {groups}
           </div>
         </div>
 

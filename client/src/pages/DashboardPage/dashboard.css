@@ -37,14 +37,18 @@
 .yf-metric-value { font-size: 28px; font-weight: 500; margin-top: 6px; line-height: 1.2; }
 .yf-stage { flex: 1 1 auto; min-height: 0; overflow: hidden; position: relative; }
 .yf-track { will-change: transform; }
-/* 内容放得下时：贴顶排列，剩余高度按自然内容比例分配给两组，卡片纵向撑满 */
+/* 无缝循环：track 内放两份内容，滚动一份高度后立即接上第二份，不留白 */
+.yf-clone { display: block; }
+.yf-content { display: flow-root; }
+.yf-fit .yf-clone { display: none; }
+/* 内容放得下时：贴顶排列，剩余高度由两组按可伸缩比例分配，卡片纵向撑满 */
 .yf-fit .yf-track { display: flex; flex-direction: column; }
 .yf-fit .yf-content { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
 .yf-fit .yf-group { flex: 1 1 auto; display: flex; flex-direction: column; min-height: min-content; }
 .yf-fit .yf-grid { flex: 1 1 auto; min-height: 0; grid-auto-rows: 1fr; }
 .yf-card { display: flex; flex-direction: column; }
 .yf-card-foot { margin-top: auto; }
-@keyframes yf-marquee { from { transform: translateY(0); } to { transform: translateY(var(--shift, -1000px)); } }
+@keyframes yf-marquee { from { transform: translateY(0); } to { transform: translateY(-50%); } }
 .yf-group { margin-bottom: 14px; }
 .yf-group-title { font-size: 18px; font-weight: 500; color: var(--blue); margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
 .yf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
