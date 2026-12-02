@@ -1,0 +1,25 @@
+{
+  "extends": "@lark-apaas/fullstack-presets/lib/simple/tsconfig/tsconfig.app.json",
+  "compilerOptions": {
+    "paths": {
+      "@client/*": ["./client/*"],
+      "@shared/*": ["./shared/*"],
+      "@/*": ["./client/src/*"],
+      "@lark-apaas/client-toolkit/tools/*": [
+        "./node_modules/@lark-apaas/client-toolkit/lib/apis/tools/*"
+      ]
+    },
+    "incremental": true,
+    "composite": true,
+    "tsBuildInfoFile": "./.cache/tsconfig.app.tsbuildinfo",
+    "types": ["node", "react", "react-dom", "styled-jsx"]
+  },
+  "include": ["client/**/*", "shared/**/*"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "public",
+    "source_package",
+    "client/src/api/gen"
+  ]
+}

@@ -1,0 +1,33 @@
+import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+
+export interface Station {
+  station: string;
+  line: string;
+  craft: 'burn' | 'cal';
+  desc: string;
+  plan: number;
+  done: number;
+  rate: number;
+  status: 'ok' | 'warn' | 'danger';
+}
+
+export interface DashboardData {
+  dateText: string;
+  shift: string;
+  fetchTime: string;
+  base: number;
+  overall: { plan: number; done: number; rate: number; status: string };
+  burn: { plan: number; done: number; rate: number };
+  cal: { plan: number; done: number; rate: number };
+  burnStations: Station[];
+  calStations: Station[];
+}
+
+/** 拉取看板实时数据（后端每 60 秒从 MES 抓取并汇总） */
+export async function fetchDashboard(): Promise<DashboardData> {
+  const response = await axiosForBackend({
+    url: '/api/dashboard/completion',
+    method: 'GET',
+  });
+  return response.data as DashboardData;
+}

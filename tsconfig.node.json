@@ -1,0 +1,29 @@
+{
+  "extends": "@lark-apaas/fullstack-presets/lib/simple/tsconfig/tsconfig.node.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "preserveWatchOutput": true,
+    "paths": {
+      "@server/*": ["./server/*"],
+      "@shared/*": ["./shared/*"]
+    },
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "allowSyntheticDefaultImports": true,
+    "noEmit": true,
+    "tsBuildInfoFile": "./.cache/tsconfig.node.tsbuildinfo"
+  },
+  "watchOptions": {
+    "excludeDirectories": ["node_modules/**"]
+  },
+  "include": ["server/**/*", "shared/**/*.ts"],
+  "exclude": [
+    "server/mcp/ui",
+    "node_modules",
+    "dist",
+    "client",
+    "source_package",
+    "**/*.spec.ts",
+    "**/*.e2e-spec.ts"
+  ]
+}
