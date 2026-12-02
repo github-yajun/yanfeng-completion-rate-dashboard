@@ -81,25 +81,19 @@ export default function DashboardPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // 内容放不下时自动循环滚动；放得下时贴顶排列并按自然内容比例撑满屏幕
+  // 内容放不下时自动循环滚动；放得下时贴顶排列，剩余高度由两组按可伸缩比例撑满
   useEffect(() => {
     const adjust = () => {
       const stage = stageRef.current;
       const track = trackRef.current;
       const content = contentRef.current;
       if (!stage || !track || !content) return;
-      const groups = Array.from(content.querySelectorAll<HTMLElement>('.yf-group'));
-      // 先恢复自然布局再测量，避免上一次撑满后的高度污染比例
+      // 先恢复自然布局再测量，避免撑满后的高度影响判断
       stage.classList.remove('yf-fit');
-      groups.forEach((g) => { g.style.flexGrow = ''; });
       const h = content.offsetHeight;
       const sh = stage.clientHeight;
-      const natural = groups.map((g) => g.getBoundingClientRect().height);
       if (h <= sh + 2) {
         stage.classList.add('yf-fit');
-        groups.forEach((g, i) => {
-          g.style.flexGrow = String(Math.max(1, Math.round(natural[i] || 1)));
-        });
         track.style.animation = 'none';
         track.style.transform = 'none';
       } else {
@@ -151,18 +145,22 @@ export default function DashboardPage() {
             {!data && !error && <div className="yf-error">正在从 MES 获取当班工单数据…</div>}
             {data && (
               <>
-                <div className="yf-group">
-                  <div className="yf-group-title">烧录</div>
-                  <div className="yf-grid">
-                    {data.burnStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
+                {data.burnStations.length > 0 && (
+                  <div className="yf-group">
+                    <div className="yf-group-title">烧录</div>
+                    <div className="yf-grid">
+                      {data.burnStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
+                    </div>
                   </div>
-                </div>
-                <div className="yf-group">
-                  <div className="yf-group-title">标定</div>
-                  <div className="yf-grid">
-                    {data.calStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
+                )}
+                {data.calStations.length > 0 && (
+                  <div className="yf-group">
+                    <div className="yf-group-title">标定</div>
+                    <div className="yf-grid">
+                      {data.calStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
+                    </div>
                   </div>
-                </div>
+                )}
               </>
             )}
           </div>

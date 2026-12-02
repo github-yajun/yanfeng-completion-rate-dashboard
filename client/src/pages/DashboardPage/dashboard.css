@@ -40,12 +40,12 @@
 /* 内容放得下时：贴顶排列，剩余高度按自然内容比例分配给两组，卡片纵向撑满 */
 .yf-fit .yf-track { display: flex; flex-direction: column; }
 .yf-fit .yf-content { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
-.yf-fit .yf-group { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; }
+.yf-fit .yf-group { flex: 1 1 auto; display: flex; flex-direction: column; min-height: min-content; }
 .yf-fit .yf-grid { flex: 1 1 auto; min-height: 0; grid-auto-rows: 1fr; }
 .yf-card { display: flex; flex-direction: column; }
 .yf-card-foot { margin-top: auto; }
 @keyframes yf-marquee { from { transform: translateY(0); } to { transform: translateY(var(--shift, -1000px)); } }
-.yf-group { margin-bottom: 20px; }
+.yf-group { margin-bottom: 14px; }
 .yf-group-title { font-size: 18px; font-weight: 500; color: var(--blue); margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
 .yf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .yf-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 15px; min-width: 0; cursor: pointer; transition: border-color .15s ease; }
