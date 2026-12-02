@@ -72,6 +72,8 @@ export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<Station | null>(null);
+  // 只有内容溢出、进入自动循环滚动时才渲染第二份内容
+  const [overflowing, setOverflowing] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const scrollPausedRef = useRef(false);
@@ -93,21 +95,30 @@ export default function DashboardPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // 布局判定：内容放得下时贴顶撑满并隐藏第二份；放不下时进入可滚动模式（两份内容首尾相接）
+  // 布局判定：内容放得下时贴顶撑满并隐藏第二份；放不下时才进入可滚动模式（两份内容首尾相接）
   useLayoutEffect(() => {
     const stage = stageRef.current;
     const content = contentRef.current;
     if (!stage || !content) return;
 
+    let raf = 0;
     const adjust = () => {
-      if (!stage.clientHeight) return; // 布局未就绪，等 ResizeObserver 再算
+      // 先撤销上一轮状态：即使本次测量失败，也不会把克隆副本/滚动状态残留下来
       stage.classList.remove('yf-fit', 'yf-marquee');
-      const h = content.offsetHeight;
       const sh = stage.clientHeight;
+      if (!sh) {
+        // 布局尚未就绪，下一帧重试
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(adjust);
+        return;
+      }
+      const h = content.offsetHeight;
       if (h <= sh + 2) {
+        setOverflowing(false);
         stage.classList.add('yf-fit');
         stage.scrollTop = 0;
       } else {
+        setOverflowing(true);
         stage.classList.add('yf-marquee');
         // 数据刷新后保持视觉位置，避免跳回开头
         if (stage.scrollTop >= h) stage.scrollTop = stage.scrollTop % h;
@@ -119,6 +130,7 @@ export default function DashboardPage() {
     ro.observe(stage);
     window.addEventListener('resize', adjust);
     return () => {
+      cancelAnimationFrame(raf);
       ro.disconnect();
       window.removeEventListener('resize', adjust);
     };
@@ -228,10 +240,12 @@ export default function DashboardPage() {
             {!data && !error && <div className="yf-error">正在从 MES 获取当班工单数据…</div>}
             {groups}
           </div>
-          {/* 无缝循环用的第二份内容；内容放得下时由 CSS 隐藏 */}
-          <div className="yf-content yf-clone" aria-hidden="true">
-            {groups}
-          </div>
+          {/* 仅溢出滚动时渲染第二份内容，完整显示时不存在克隆节点 */}
+          {overflowing && (
+            <div className="yf-content yf-clone" aria-hidden="true">
+              {groups}
+            </div>
+          )}
         </div>
         </div>
 
