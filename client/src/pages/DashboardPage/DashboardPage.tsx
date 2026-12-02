@@ -1,8 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { fetchDashboard, type DashboardData, type Station } from '@client/src/api/dashboard';
 
 const LOGO = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket_aadlcaurlichq/1883475102139603.png';
 const PATTERN = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket_aadlcaurlichq/1883475113946132.png';
+
+// 自动滚动速度 36px/s；用户手动滚动停止 15 秒后恢复自动滚动
+const AUTO_SCROLL_SPEED = 36;
+const RESUME_DELAY = 15000;
 
 const COLORS = {
   ok: '#009A44',
@@ -69,8 +73,9 @@ export default function DashboardPage() {
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<Station | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const scrollPausedRef = useRef(false);
+  const resumeTimerRef = useRef(0);
 
   const load = async () => {
     try {
@@ -88,37 +93,80 @@ export default function DashboardPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // 内容放不下时无缝循环滚动（两份内容，上移一份的高度）；放得下时贴顶排列并撑满
-  useEffect(() => {
+  // 布局判定：内容放得下时贴顶撑满并隐藏第二份；放不下时进入可滚动模式（两份内容首尾相接）
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const content = contentRef.current;
+    if (!stage || !content) return;
+
     const adjust = () => {
-      const stage = stageRef.current;
-      const track = trackRef.current;
-      const content = contentRef.current;
-      if (!stage || !track || !content) return;
-      // 先恢复自然布局再测量，避免撑满后的高度影响判断
-      stage.classList.remove('yf-fit');
+      if (!stage.clientHeight) return; // 布局未就绪，等 ResizeObserver 再算
+      stage.classList.remove('yf-fit', 'yf-marquee');
       const h = content.offsetHeight;
       const sh = stage.clientHeight;
       if (h <= sh + 2) {
         stage.classList.add('yf-fit');
-        track.style.animation = 'none';
-        track.style.transform = 'none';
+        stage.scrollTop = 0;
       } else {
-        // 两份内容首尾相接，上移 50%（即一份内容高度）后无留白衔接
-        const duration = Math.max(18, h / 36);
-        if (track.style.animationName === 'yf-marquee') {
-          // 已在滚动中：只更新时长，避免每 60 秒刷新时跳回开头
-          track.style.animationDuration = `${duration}s`;
-        } else {
-          track.style.animation = `yf-marquee ${duration}s linear infinite`;
-        }
-        track.style.transform = '';
+        stage.classList.add('yf-marquee');
+        // 数据刷新后保持视觉位置，避免跳回开头
+        if (stage.scrollTop >= h) stage.scrollTop = stage.scrollTop % h;
       }
     };
+
     adjust();
+    const ro = new ResizeObserver(adjust);
+    ro.observe(stage);
     window.addEventListener('resize', adjust);
-    return () => window.removeEventListener('resize', adjust);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', adjust);
+    };
   }, [data]);
+
+  // 自动循环滚动：直接驱动原生 scrollTop，用户手动滑动天然优先
+  useEffect(() => {
+    const stage = stageRef.current;
+    const content = contentRef.current;
+    if (!stage || !content) return;
+
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      if (stage.classList.contains('yf-marquee') && !scrollPausedRef.current) {
+        const h = content.offsetHeight;
+        if (h > 0) {
+          let next = stage.scrollTop + (AUTO_SCROLL_SPEED * dt) / 1000;
+          if (next >= h) next -= h; // 第二份与第一份相同，回跳不可见
+          stage.scrollTop = next;
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // 用户一操作就暂停自动滚动，停止操作 15 秒后恢复
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const pause = () => {
+      scrollPausedRef.current = true;
+      window.clearTimeout(resumeTimerRef.current);
+      resumeTimerRef.current = window.setTimeout(() => {
+        scrollPausedRef.current = false;
+      }, RESUME_DELAY);
+    };
+    const events: (keyof HTMLElementEventMap)[] = ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown'];
+    events.forEach((ev) => stage.addEventListener(ev, pause, { passive: true }));
+    return () => {
+      events.forEach((ev) => stage.removeEventListener(ev, pause));
+      window.clearTimeout(resumeTimerRef.current);
+    };
+  }, []);
 
   const openDetail = (e: React.MouseEvent, s: Station) => {
     e.stopPropagation();
@@ -172,8 +220,9 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="yf-stage" ref={stageRef}>
-        <div className="yf-track" ref={trackRef}>
+      <div className="yf-stage-wrap">
+        <div className="yf-stage" ref={stageRef} tabIndex={0}>
+          <div className="yf-track">
           <div className="yf-content" ref={contentRef}>
             {error && <div className="yf-error">MES 数据获取失败：{error}（60 秒后自动重试）</div>}
             {!data && !error && <div className="yf-error">正在从 MES 获取当班工单数据…</div>}
@@ -183,6 +232,7 @@ export default function DashboardPage() {
           <div className="yf-content yf-clone" aria-hidden="true">
             {groups}
           </div>
+        </div>
         </div>
 
         {detail && (

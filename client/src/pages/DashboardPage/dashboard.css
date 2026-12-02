@@ -35,12 +35,15 @@
 .yf-metric { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--blue); border-radius: 8px; padding: 16px 18px; }
 .yf-metric-label { font-size: 13px; color: var(--muted); }
 .yf-metric-value { font-size: 28px; font-weight: 500; margin-top: 6px; line-height: 1.2; }
-.yf-stage { flex: 1 1 auto; min-height: 0; overflow: hidden; position: relative; }
-.yf-track { will-change: transform; }
-/* 无缝循环：track 内放两份内容，滚动一份高度后立即接上第二份，不留白 */
-.yf-clone { display: block; }
+.yf-stage-wrap { flex: 1 1 auto; min-height: 0; position: relative; display: flex; }
+.yf-stage { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; position: relative; scrollbar-width: none; -ms-overflow-style: none; overscroll-behavior: contain; }
+.yf-stage::-webkit-scrollbar { display: none; }
+.yf-stage:focus { outline: none; }
+.yf-stage.yf-fit { overflow: hidden; }
+/* 无缝循环：容器内放两份内容，滚过一份高度后回跳，视觉上首尾相接；非滚动模式默认隐藏第二份 */
+.yf-clone { display: none; }
+.yf-marquee .yf-clone { display: block; }
 .yf-content { display: flow-root; }
-.yf-fit .yf-clone { display: none; }
 /* 内容放得下时：贴顶排列，剩余高度由两组按可伸缩比例分配，卡片纵向撑满 */
 .yf-fit .yf-track { display: flex; flex-direction: column; }
 .yf-fit .yf-content { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
@@ -48,7 +51,6 @@
 .yf-fit .yf-grid { flex: 1 1 auto; min-height: 0; grid-auto-rows: 1fr; }
 .yf-card { display: flex; flex-direction: column; }
 .yf-card-foot { margin-top: auto; }
-@keyframes yf-marquee { from { transform: translateY(0); } to { transform: translateY(-50%); } }
 .yf-group { margin-bottom: 14px; }
 .yf-group-title { font-size: 18px; font-weight: 500; color: var(--blue); margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
 .yf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
