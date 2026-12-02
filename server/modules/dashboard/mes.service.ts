@@ -275,10 +275,20 @@ export class MesService {
       endTimeEnd: win.end,
     });
 
-    // MES 约定：isDeleted=2 表示未删除（正常），=1 表示已删除
-    const rows = (data.resultList || []).filter(
-      (r: any) => VALID_STATUS.has(r.workOrderStatus) && r.isDeleted !== 1,
-    );
+    // 过滤规则（MES workCenterCode 是前缀匹配，必须再按返回行做精确过滤）：
+    //  1) 产线代码必须精确等于目标产线，避免 L12C108A 命中 L12C108AA / L12C108AJ 等
+    //  2) 排除用户指定产线
+    //  3) 状态为已发布/在加工/已完成，isDeleted=1 视为已删除
+    //  4) 备注含 COGI 的工单不计入
+    const rows = (data.resultList || []).filter((r: any) => {
+      const lineCode = String(r.workCenterCode || '').trim();
+      if (lineCode !== line) return false;
+      if (EXCLUDE_LINES.has(lineCode)) return false;
+      if (!VALID_STATUS.has(r.workOrderStatus)) return false;
+      if (r.isDeleted === 1) return false;
+      if (String(r.remark || '').toUpperCase().includes('COGI')) return false;
+      return true;
+    });
     if (rows.length === 0) return null; // 无工单工位不显示
 
     let plan = 0;
