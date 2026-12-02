@@ -1,5 +1,14 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 
+export interface WorkOrderRow {
+  no: string;
+  part: string;
+  desc: string;
+  plan: number;
+  done: number;
+  status: string;
+}
+
 export interface Station {
   station: string;
   line: string;
@@ -9,6 +18,8 @@ export interface Station {
   done: number;
   rate: number;
   status: 'ok' | 'warn' | 'danger';
+  orders: WorkOrderRow[];
+  orderTotal: number;
 }
 
 export interface DashboardData {

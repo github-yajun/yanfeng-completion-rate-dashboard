@@ -23,6 +23,13 @@ function statusColor(status: string): [string, string] {
 const fmt = (n: number) => n.toLocaleString('en-US');
 const pct = (r: number) => (r * 100).toFixed(1);
 
+function orderStatusColor(status: string): string {
+  if (status === '已完成') return COLORS.ok;
+  if (status === '在加工') return COLORS.blue;
+  if (status === '已发布') return COLORS.warn;
+  return '#7A8087';
+}
+
 function StationCard({ s, onClick }: { s: Station; onClick: (e: React.MouseEvent, s: Station) => void }) {
   const [bar, text] = statusColor(s.status);
   return (
@@ -172,7 +179,37 @@ export default function DashboardPage() {
               <div className="yf-detail-title">{detail.station} · {detail.line} · {detail.desc}</div>
               <div className="yf-detail-summary">工单 {fmt(detail.plan)}　完成 {fmt(detail.done)}　完成率 {pct(detail.rate)}%</div>
             </div>
-            <div className="yf-detail-note">工位级实时汇总来自 MES 当班工单（计划开始时间口径，已发布/在加工/已完成状态）。完整工单明细请在 MES 系统按产线 {detail.line} 查询。</div>
+            <table className="yf-detail-table">
+              <thead>
+                <tr>
+                  <th>工单号</th>
+                  <th>零件号</th>
+                  <th>零件描述</th>
+                  <th className="num">计划</th>
+                  <th className="num">完成</th>
+                  <th>状态</th>
+                </tr>
+              </thead>
+              <tbody>
+                {detail.orders.map((o) => (
+                  <tr key={o.no}>
+                    <td>{o.no}</td>
+                    <td>{o.part}</td>
+                    <td className="desc" title={o.desc}>{o.desc}</td>
+                    <td className="num">{fmt(o.plan)}</td>
+                    <td className="num">{fmt(o.done)}</td>
+                    <td style={{ color: orderStatusColor(o.status) }}>{o.status}</td>
+                  </tr>
+                ))}
+                {detail.orders.length === 0 && (
+                  <tr><td colSpan={6} className="empty">当班暂无计入的工单</td></tr>
+                )}
+              </tbody>
+            </table>
+            <div className="yf-detail-note">
+              工单明细口径：当班计划开始时间，状态为已发布 / 在加工 / 已完成。
+              {detail.orderTotal > detail.orders.length ? ` 当班共 ${detail.orderTotal} 条，仅显示前 ${detail.orders.length} 条。` : ''}
+            </div>
           </div>
         )}
       </div>

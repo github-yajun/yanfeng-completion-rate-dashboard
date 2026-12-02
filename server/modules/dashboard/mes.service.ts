@@ -56,10 +56,24 @@ const EXCLUDE_STATIONS = new Set(['SMTFXSL', 'BD002']);
 // 计入的工单状态：20 已发布 / 30 在加工 / 50 已完成；40 关闭不计
 const VALID_STATUS = new Set([20, 30, 50]);
 
+const STATUS_TEXT: Record<number, string> = { 20: '已发布', 30: '在加工', 40: '关闭', 50: '已完成' };
+
+// 单工位最多回传的工单明细条数（防止 60 秒轮询响应过大）
+const MAX_ORDERS_PER_STATION = 20;
+
 // 班次休息时间（分钟，自班次起点 06:30 / 18:30 起算），早/夜各 90min，净工作 630min
 const DAY_REST = [[0, 10], [120, 130], [240, 270], [390, 400], [510, 520], [630, 640], [710, 720]];
 const NIGHT_REST = [[0, 10], [120, 130], [240, 270], [390, 400], [510, 520], [630, 640], [710, 720]];
 const NET_WORK_MIN = 630;
+
+interface WorkOrderRow {
+  no: string;
+  part: string;
+  desc: string;
+  plan: number;
+  done: number;
+  status: string;
+}
 
 interface StationAgg {
   station: string;
@@ -70,6 +84,8 @@ interface StationAgg {
   done: number;
   rate: number;
   status: 'ok' | 'warn' | 'danger';
+  orders: WorkOrderRow[];
+  orderTotal: number;
 }
 
 @Injectable()
@@ -278,7 +294,17 @@ export class MesService {
     const status = h < 0.83 ? 'danger' : h <= 0.9 ? 'warn' : 'ok';
     const desc = await this.lineName(line);
 
-    return { station, line, craft, desc, plan, done, rate, status };
+    // 工单明细：与汇总同口径（同一批过滤后的行），最多回传 20 条
+    const orders: WorkOrderRow[] = rows.slice(0, MAX_ORDERS_PER_STATION).map((r: any) => ({
+      no: String(r.workOrderNo || ''),
+      part: String(r.partNo || ''),
+      desc: String(r.partName || ''),
+      plan: Number(r.qty || 0),
+      done: Number(r.completeQty || 0),
+      status: STATUS_TEXT[r.workOrderStatus] || String(r.workOrderStatus ?? ''),
+    }));
+
+    return { station, line, craft, desc, plan, done, rate, status, orders, orderTotal: rows.length };
   }
 
   /** 看板完整数据 */
