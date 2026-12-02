@@ -81,23 +81,36 @@ export default function DashboardPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // 内容放不下时自动循环滚动；放得下时垂直居中
+  // 内容放不下时自动循环滚动；放得下时贴顶排列并按自然内容比例撑满屏幕
   useEffect(() => {
-    const stage = stageRef.current;
-    const track = trackRef.current;
-    const content = contentRef.current;
-    if (!stage || !track || !content) return;
-    const h = content.offsetHeight;
-    const sh = stage.clientHeight;
-    if (h <= sh + 2) {
-      track.style.animation = 'none';
-      track.style.transform = `translateY(${Math.max(0, (sh - h) / 2)}px)`;
-    } else {
-      track.style.transform = '';
-      stage.style.setProperty('--shift', `-${h}px`);
-      const duration = Math.max(18, h / 36);
-      track.style.animation = `yf-marquee ${duration}s linear infinite`;
-    }
+    const adjust = () => {
+      const stage = stageRef.current;
+      const track = trackRef.current;
+      const content = contentRef.current;
+      if (!stage || !track || !content) return;
+      const groups = Array.from(content.querySelectorAll<HTMLElement>('.yf-group'));
+      // 先恢复自然布局再测量，避免上一次撑满后的高度污染比例
+      stage.classList.remove('yf-fit');
+      groups.forEach((g) => { g.style.flexGrow = ''; });
+      const h = content.offsetHeight;
+      const sh = stage.clientHeight;
+      const natural = groups.map((g) => g.getBoundingClientRect().height);
+      if (h <= sh + 2) {
+        stage.classList.add('yf-fit');
+        groups.forEach((g, i) => {
+          g.style.flexGrow = String(Math.max(1, Math.round(natural[i] || 1)));
+        });
+        track.style.animation = 'none';
+        track.style.transform = 'none';
+      } else {
+        stage.style.setProperty('--shift', `-${h}px`);
+        const duration = Math.max(18, h / 36);
+        track.style.animation = `yf-marquee ${duration}s linear infinite`;
+      }
+    };
+    adjust();
+    window.addEventListener('resize', adjust);
+    return () => window.removeEventListener('resize', adjust);
   }, [data]);
 
   const openDetail = (e: React.MouseEvent, s: Station) => {
