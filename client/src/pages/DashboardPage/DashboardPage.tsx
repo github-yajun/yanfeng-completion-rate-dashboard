@@ -1,8 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { fetchDashboard, type DashboardData, type Station } from '@client/src/api/dashboard';
 
 const LOGO = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket_aadlcaurlichq/1883475102139603.png';
 const PATTERN = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket_aadlcaurlichq/1883475113946132.png';
+
+// 自动滚动速度 36px/s；用户手动滚动停止 15 秒后恢复自动滚动
+const AUTO_SCROLL_SPEED = 36;
+const RESUME_DELAY = 15000;
 
 const COLORS = {
   ok: '#009A44',
@@ -22,6 +26,13 @@ function statusColor(status: string): [string, string] {
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 const pct = (r: number) => (r * 100).toFixed(1);
+
+function orderStatusColor(status: string): string {
+  if (status === '已完成') return COLORS.ok;
+  if (status === '在加工') return COLORS.blue;
+  if (status === '已发布') return COLORS.warn;
+  return '#7A8087';
+}
 
 function StationCard({ s, onClick }: { s: Station; onClick: (e: React.MouseEvent, s: Station) => void }) {
   const [bar, text] = statusColor(s.status);
@@ -61,9 +72,12 @@ export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<Station | null>(null);
+  // 只有内容溢出、进入自动循环滚动时才渲染第二份内容
+  const [overflowing, setOverflowing] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const scrollPausedRef = useRef(false);
+  const resumeTimerRef = useRef(0);
 
   const load = async () => {
     try {
@@ -81,31 +95,90 @@ export default function DashboardPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // 内容放不下时自动循环滚动；放得下时贴顶排列，剩余高度由两组按可伸缩比例撑满
-  useEffect(() => {
+  // 布局判定：内容放得下时贴顶撑满并隐藏第二份；放不下时才进入可滚动模式（两份内容首尾相接）
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const content = contentRef.current;
+    if (!stage || !content) return;
+
+    let raf = 0;
     const adjust = () => {
-      const stage = stageRef.current;
-      const track = trackRef.current;
-      const content = contentRef.current;
-      if (!stage || !track || !content) return;
-      // 先恢复自然布局再测量，避免撑满后的高度影响判断
-      stage.classList.remove('yf-fit');
-      const h = content.offsetHeight;
+      // 先撤销上一轮状态：即使本次测量失败，也不会把克隆副本/滚动状态残留下来
+      stage.classList.remove('yf-fit', 'yf-marquee');
       const sh = stage.clientHeight;
+      if (!sh) {
+        // 布局尚未就绪，下一帧重试
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(adjust);
+        return;
+      }
+      const h = content.offsetHeight;
       if (h <= sh + 2) {
+        setOverflowing(false);
         stage.classList.add('yf-fit');
-        track.style.animation = 'none';
-        track.style.transform = 'none';
+        stage.scrollTop = 0;
       } else {
-        stage.style.setProperty('--shift', `-${h}px`);
-        const duration = Math.max(18, h / 36);
-        track.style.animation = `yf-marquee ${duration}s linear infinite`;
+        setOverflowing(true);
+        stage.classList.add('yf-marquee');
+        // 数据刷新后保持视觉位置，避免跳回开头
+        if (stage.scrollTop >= h) stage.scrollTop = stage.scrollTop % h;
       }
     };
+
     adjust();
+    const ro = new ResizeObserver(adjust);
+    ro.observe(stage);
     window.addEventListener('resize', adjust);
-    return () => window.removeEventListener('resize', adjust);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener('resize', adjust);
+    };
   }, [data]);
+
+  // 自动循环滚动：直接驱动原生 scrollTop，用户手动滑动天然优先
+  useEffect(() => {
+    const stage = stageRef.current;
+    const content = contentRef.current;
+    if (!stage || !content) return;
+
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      if (stage.classList.contains('yf-marquee') && !scrollPausedRef.current) {
+        const h = content.offsetHeight;
+        if (h > 0) {
+          let next = stage.scrollTop + (AUTO_SCROLL_SPEED * dt) / 1000;
+          if (next >= h) next -= h; // 第二份与第一份相同，回跳不可见
+          stage.scrollTop = next;
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // 用户一操作就暂停自动滚动，停止操作 15 秒后恢复
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const pause = () => {
+      scrollPausedRef.current = true;
+      window.clearTimeout(resumeTimerRef.current);
+      resumeTimerRef.current = window.setTimeout(() => {
+        scrollPausedRef.current = false;
+      }, RESUME_DELAY);
+    };
+    const events: (keyof HTMLElementEventMap)[] = ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown'];
+    events.forEach((ev) => stage.addEventListener(ev, pause, { passive: true }));
+    return () => {
+      events.forEach((ev) => stage.removeEventListener(ev, pause));
+      window.clearTimeout(resumeTimerRef.current);
+    };
+  }, []);
 
   const openDetail = (e: React.MouseEvent, s: Station) => {
     e.stopPropagation();
@@ -115,6 +188,27 @@ export default function DashboardPage() {
   const overallColor = data ? statusColor(data.overall.status)[1] : undefined;
   const burnStatus = data && data.base > 0 ? (data.burn.rate / data.base < 0.83 ? 'danger' : data.burn.rate / data.base <= 0.9 ? 'warn' : 'ok') : 'ok';
   const calStatus = data && data.base > 0 ? (data.cal.rate / data.base < 0.83 ? 'danger' : data.cal.rate / data.base <= 0.9 ? 'warn' : 'ok') : 'ok';
+
+  const groups = data ? (
+    <>
+      {data.burnStations.length > 0 && (
+        <div className="yf-group">
+          <div className="yf-group-title">烧录</div>
+          <div className="yf-grid">
+            {data.burnStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
+          </div>
+        </div>
+      )}
+      {data.calStations.length > 0 && (
+        <div className="yf-group">
+          <div className="yf-group-title">标定</div>
+          <div className="yf-grid">
+            {data.calStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
+          </div>
+        </div>
+      )}
+    </>
+  ) : null;
 
   return (
     <div className="yf-page" onClick={() => setDetail(null)}>
@@ -138,32 +232,21 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="yf-stage" ref={stageRef}>
-        <div className="yf-track" ref={trackRef}>
+      <div className="yf-stage-wrap">
+        <div className="yf-stage" ref={stageRef} tabIndex={0}>
+          <div className="yf-track">
           <div className="yf-content" ref={contentRef}>
             {error && <div className="yf-error">MES 数据获取失败：{error}（60 秒后自动重试）</div>}
             {!data && !error && <div className="yf-error">正在从 MES 获取当班工单数据…</div>}
-            {data && (
-              <>
-                {data.burnStations.length > 0 && (
-                  <div className="yf-group">
-                    <div className="yf-group-title">烧录</div>
-                    <div className="yf-grid">
-                      {data.burnStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
-                    </div>
-                  </div>
-                )}
-                {data.calStations.length > 0 && (
-                  <div className="yf-group">
-                    <div className="yf-group-title">标定</div>
-                    <div className="yf-grid">
-                      {data.calStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
+            {groups}
           </div>
+          {/* 仅溢出滚动时渲染第二份内容，完整显示时不存在克隆节点 */}
+          {overflowing && (
+            <div className="yf-content yf-clone" aria-hidden="true">
+              {groups}
+            </div>
+          )}
+        </div>
         </div>
 
         {detail && (
@@ -172,7 +255,37 @@ export default function DashboardPage() {
               <div className="yf-detail-title">{detail.station} · {detail.line} · {detail.desc}</div>
               <div className="yf-detail-summary">工单 {fmt(detail.plan)}　完成 {fmt(detail.done)}　完成率 {pct(detail.rate)}%</div>
             </div>
-            <div className="yf-detail-note">工位级实时汇总来自 MES 当班工单（计划开始时间口径，已发布/在加工/已完成状态）。完整工单明细请在 MES 系统按产线 {detail.line} 查询。</div>
+            <table className="yf-detail-table">
+              <thead>
+                <tr>
+                  <th>工单号</th>
+                  <th>零件号</th>
+                  <th>零件描述</th>
+                  <th className="num">计划</th>
+                  <th className="num">完成</th>
+                  <th>状态</th>
+                </tr>
+              </thead>
+              <tbody>
+                {detail.orders.map((o) => (
+                  <tr key={o.no}>
+                    <td>{o.no}</td>
+                    <td>{o.part}</td>
+                    <td className="desc" title={o.desc}>{o.desc}</td>
+                    <td className="num">{fmt(o.plan)}</td>
+                    <td className="num">{fmt(o.done)}</td>
+                    <td style={{ color: orderStatusColor(o.status) }}>{o.status}</td>
+                  </tr>
+                ))}
+                {detail.orders.length === 0 && (
+                  <tr><td colSpan={6} className="empty">当班暂无计入的工单</td></tr>
+                )}
+              </tbody>
+            </table>
+            <div className="yf-detail-note">
+              工单明细口径：当班计划开始时间，状态为已发布 / 在加工 / 已完成。
+              {detail.orderTotal > detail.orders.length ? ` 当班共 ${detail.orderTotal} 条，仅显示前 ${detail.orders.length} 条。` : ''}
+            </div>
           </div>
         )}
       </div>
