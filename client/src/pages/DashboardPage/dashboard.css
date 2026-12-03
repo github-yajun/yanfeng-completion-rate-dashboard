@@ -72,21 +72,23 @@
 .yf-metrics.is-dense .yf-metric-sub { font-size: 11px; margin-top: 3px; }
 .yf-track-bar { height: 7px; background: #E8EEF6; border-radius: 4px; overflow: hidden; margin: 12px 0 10px; }
 .yf-fill { height: 100%; border-radius: 4px; }
-/* 底部三格：工单左 / 完成中 / 合格率右；合格率列按内容宽度固定，前三项不换行不叠字 */
+/*
+ * 底部三格：工单（左） / 完成（中） / 合格率（右）。
+ * 用 flex + space-between：两侧留白相等，因此「完成」正好居中于
+ * 「工单 xxx」结束与「合格率 xxx」开始之间的空白区（即严格按整行居中）。
+ * 三格均不收缩、不换行，避免数字被压缩或互相叠字。
+ */
 .yf-card-foot {
-  display: grid;
-  grid-template-columns: 1fr 1fr auto;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  column-gap: 6px;
   font-size: 11px;
   line-height: 1.4;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.yf-card-foot > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.yf-card-foot > span:nth-child(1) { text-align: left; }
-.yf-card-foot > span:nth-child(2) { text-align: center; }
-.yf-card-foot > span:nth-child(3) { text-align: right; }
+.yf-card-foot > span { flex: 0 0 auto; white-space: nowrap; }
 .yf-error { padding: 16px; color: #C63527; font-size: 13px; }
 .yf-detail { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 20; max-height: 62%; overflow: auto; background: var(--surface); border: 1px solid var(--blue); border-radius: 8px; padding: 16px 20px 14px; box-shadow: 0 10px 32px rgba(0,40,90,.18); }
 .yf-detail-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
