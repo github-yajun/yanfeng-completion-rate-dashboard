@@ -144,6 +144,8 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   const [detail, setDetail] = useState<Station | null>(null);
   // 只有内容溢出、进入自动循环滚动时才渲染第二份内容
   const [overflowing, setOverflowing] = useState(false);
+  // 用户正在手动滚动（含停止后 15 秒静默期）：此期间不渲染第二份内容，避免手动滚动看到重复卡片
+  const [autoPaused, setAutoPaused] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const scrollPausedRef = useRef(false);
@@ -216,6 +218,16 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
     };
   }, [data, board]);
 
+  // 恢复自动滚动时第二份内容刚被挂回来：若滚动位置已越过一份内容高度，先折回，避免看起来跳了一下
+  useEffect(() => {
+    if (autoPaused) return;
+    const stage = stageRef.current;
+    const content = contentRef.current;
+    if (!stage || !content) return;
+    const h = content.offsetHeight;
+    if (h > 0 && stage.scrollTop >= h) stage.scrollTop = stage.scrollTop % h;
+  }, [autoPaused]);
+
   // 自动循环滚动：直接驱动原生 scrollTop，用户手动滑动天然优先
   useEffect(() => {
     const stage = stageRef.current;
@@ -241,15 +253,24 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // 用户一操作就暂停自动滚动，停止操作 15 秒后恢复
+  // 用户一操作就暂停自动滚动，并撤掉第二份内容（此时是普通列表，滚到底就结束）；
+  // 停止操作 15 秒后恢复自动滚动，同时把第二份内容加回来继续无缝循环。
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
     const pause = () => {
       scrollPausedRef.current = true;
+      // 若此刻已滚到第二份内容里，先折回第一份（两份内容一致，画面不变），
+      // 这样下面撤掉第二份时不会出现位置跳动。
+      const content = contentRef.current;
+      const h = content?.offsetHeight || 0;
+      if (h > 0 && stage.scrollTop >= h) stage.scrollTop = stage.scrollTop % h;
+      // React 对相同状态会跳过重渲染，重复触发无额外开销
+      setAutoPaused(true);
       window.clearTimeout(resumeTimerRef.current);
       resumeTimerRef.current = window.setTimeout(() => {
         scrollPausedRef.current = false;
+        setAutoPaused(false);
       }, RESUME_DELAY);
     };
     const events: (keyof HTMLElementEventMap)[] = ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown'];
@@ -354,8 +375,8 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
             {data && groups.length === 0 && <div className="yf-error">当班暂无计入的工单</div>}
             {groupNodes}
           </div>
-          {/* 仅溢出滚动时渲染第二份内容，完整显示时不存在克隆节点 */}
-          {overflowing && (
+          {/* 第二份内容只在自动滚动时渲染：手动滚动期间不生成，避免看到重复卡片 */}
+          {overflowing && !autoPaused && (
             <div className="yf-content yf-clone" aria-hidden="true">
               {groupNodes}
             </div>
