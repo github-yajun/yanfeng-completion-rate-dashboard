@@ -12,7 +12,7 @@ export interface WorkOrderRow {
 export interface Station {
   station: string;
   line: string;
-  craft: 'burn' | 'cal';
+  craft: 'auto' | 'weld';
   desc: string;
   plan: number;
   done: number;
@@ -28,10 +28,10 @@ export interface DashboardData {
   fetchTime: string;
   base: number;
   overall: { plan: number; done: number; rate: number; status: string };
-  burn: { plan: number; done: number; rate: number };
-  cal: { plan: number; done: number; rate: number };
-  burnStations: Station[];
-  calStations: Station[];
+  auto: { plan: number; done: number; rate: number };
+  weld: { plan: number; done: number; rate: number };
+  autoStations: Station[];
+  weldStations: Station[];
 }
 
 /** 拉取看板实时数据（后端每 60 秒从 MES 抓取并汇总） */

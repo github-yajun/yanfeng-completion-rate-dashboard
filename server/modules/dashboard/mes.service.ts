@@ -15,38 +15,20 @@ const MES_BASE = 'https://1.94.190.109:86';
 // 关键：MES 服务端对缺失 User-Agent 的请求返回「系统异常」，必须显式携带
 const MES_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0';
 
-// 工位 -> 产线代码映射（烧录 SMTS + 标定 SMTB），来自设计方案 v2
-const STATION_LINES: Record<string, { line: string; craft: 'burn' | 'cal' }> = {
-  SMTS001: { line: 'L11C108A', craft: 'burn' },
-  SMTS002: { line: 'L11C108B', craft: 'burn' },
-  SMTS003: { line: 'L11C108C', craft: 'burn' },
-  SMTS004: { line: 'L11C108D', craft: 'burn' },
-  SMTS005: { line: 'L11C108E', craft: 'burn' },
-  SMTS006: { line: 'L11C108H', craft: 'burn' },
-  SMTB001: { line: 'L12C108A', craft: 'cal' },
-  SMTB002: { line: 'L12C108B', craft: 'cal' },
-  SMTB003: { line: 'L12C108C', craft: 'cal' },
-  SMTB004: { line: 'L12C108D', craft: 'cal' },
-  SMTB005: { line: 'L12C108E', craft: 'cal' },
-  SMTB006: { line: 'L12C108F', craft: 'cal' },
-  SMTB007: { line: 'L12C108G', craft: 'cal' },
-  SMTB008: { line: 'L12C108H', craft: 'cal' },
-  SMTB009: { line: 'L12C108I', craft: 'cal' },
-  SMTB010: { line: 'L12C108J', craft: 'cal' },
-  SMTB011: { line: 'L12C108K', craft: 'cal' },
-  SMTB012: { line: 'L12C108L', craft: 'cal' },
-  SMTB013: { line: 'L12C108M', craft: 'cal' },
-  SMTB014: { line: 'L12C108N', craft: 'cal' },
-  SMTB015: { line: 'L12C108P', craft: 'cal' },
-  SMTB016: { line: 'L12C108P', craft: 'cal' },
-  SMTB017: { line: 'L12C108W', craft: 'cal' },
-  SMTB018: { line: 'L12C108X', craft: 'cal' },
-  SMTB019: { line: 'L12C108Y', craft: 'cal' },
-  SMTB020: { line: 'L12C108Z', craft: 'cal' },
-  SMTB021: { line: 'L12C108AJ', craft: 'cal' },
-  SMTB022: { line: 'L12C108AK', craft: 'cal' },
-  SMTB023: { line: 'L12C108AL', craft: 'cal' },
-  SMTB024: { line: 'L12C108AM', craft: 'cal' },
+// 工位 -> 产线代码映射（自动装配线 FCTZDFB* + 焊接 SGHJ / SMTHJ）
+const STATION_LINES: Record<string, { line: string; craft: 'auto' | 'weld' }> = {
+  // 自动装配线工序
+  FCTZDFB3: { line: 'L13C108A', craft: 'auto' },
+  FCTZDFB4: { line: 'L13C108B', craft: 'auto' },
+  FCTZDFB6: { line: 'L13C108C', craft: 'auto' },
+  FCTZDFB7: { line: 'L13C108D', craft: 'auto' },
+  FCTZDFB8: { line: 'L13C108E', craft: 'auto' },
+  FCTZDFB9: { line: 'L13C108F', craft: 'auto' },
+  // 焊接工序
+  SGHJ001: { line: 'L17C108HJA', craft: 'weld' },
+  SMTHJ007: { line: 'L09C108F', craft: 'weld' },
+  'SMTHJ-010': { line: 'L09C108V', craft: 'weld' },
+  'SMTHJ-008': { line: 'L09C108S', craft: 'weld' },
 };
 
 // 筛除的产线/工位（用户要求）
@@ -78,7 +60,7 @@ interface WorkOrderRow {
 interface StationAgg {
   station: string;
   line: string;
-  craft: 'burn' | 'cal';
+  craft: 'auto' | 'weld';
   desc: string;
   plan: number;
   done: number;
@@ -257,7 +239,7 @@ export class MesService {
   private async queryStation(
     station: string,
     line: string,
-    craft: 'burn' | 'cal',
+    craft: 'auto' | 'weld',
     win: { start: string; end: string; base: number },
   ): Promise<StationAgg | null> {
     const data = await this.mesGet('/mes/ext/mesWorkOrder/query', {
@@ -342,15 +324,15 @@ export class MesService {
     const list = results.filter(Boolean) as StationAgg[];
 
     const sortRate = (a: StationAgg, b: StationAgg) => a.rate - b.rate;
-    const burn = list.filter((x) => x.craft === 'burn').sort(sortRate);
-    const cal = list.filter((x) => x.craft === 'cal').sort(sortRate);
+    const auto = list.filter((x) => x.craft === 'auto').sort(sortRate);
+    const weld = list.filter((x) => x.craft === 'weld').sort(sortRate);
 
     const sum = (arr: StationAgg[]) => ({
       plan: arr.reduce((s, x) => s + x.plan, 0),
       done: arr.reduce((s, x) => s + x.done, 0),
     });
-    const b = sum(burn);
-    const c = sum(cal);
+    const a = sum(auto);
+    const w = sum(weld);
     const all = sum(list);
     const rate = (o: { plan: number; done: number }) => (o.plan > 0 ? o.done / o.plan : 0);
 
@@ -369,10 +351,10 @@ export class MesService {
       fetchTime,
       base: win.base,
       overall: { plan: all.plan, done: all.done, rate: rate(all), status: overallStatus },
-      burn: { plan: b.plan, done: b.done, rate: rate(b) },
-      cal: { plan: c.plan, done: c.done, rate: rate(c) },
-      burnStations: burn,
-      calStations: cal,
+      auto: { plan: a.plan, done: a.done, rate: rate(a) },
+      weld: { plan: w.plan, done: w.done, rate: rate(w) },
+      autoStations: auto,
+      weldStations: weld,
     };
   }
 }
