@@ -314,6 +314,11 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
           style={{ gridTemplateColumns: `repeat(${metricCols}, 1fr)` }}
         >
           <Metric
+            label="计划 / 完成"
+            value={data ? `${fmt(data.overall.plan)} / ${fmt(data.overall.done)}` : '—'}
+            size={dense ? 17 : 22}
+          />
+          <Metric
             label="整体完成率"
             value={data ? `${pct(data.overall.rate)}%` : '—'}
             color={overallColor}
@@ -332,11 +337,6 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
                 subColor={passColor(g.passRate, g.key)}
               />
             ))}
-          <Metric
-            label="计划 / 完成"
-            value={data ? `${fmt(data.overall.plan)} / ${fmt(data.overall.done)}` : '—'}
-            size={dense ? 17 : 22}
-          />
         </div>
       </div>
 
