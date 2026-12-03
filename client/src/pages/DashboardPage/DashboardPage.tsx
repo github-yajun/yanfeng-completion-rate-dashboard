@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { fetchDashboard, type DashboardData, type Station } from '@client/src/api/dashboard';
+import { fetchDashboard, type BoardKey, type DashboardData, type Station } from '@client/src/api/dashboard';
 
 const LOGO = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket_aadlcaurlichq/1883475102139603.png';
 const PATTERN = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket_aadlcaurlichq/1883475113946132.png';
@@ -7,6 +7,16 @@ const PATTERN = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket
 // 自动滚动速度 36px/s；用户手动滚动停止 15 秒后恢复自动滚动
 const AUTO_SCROLL_SPEED = 36;
 const RESUME_DELAY = 15000;
+
+/**
+ * 看板清单：副标题（为空表示该页不显示副标题）。
+ * 页面之间不做底部导航，切换只走地址：/ = 全部工序、/smt-hjzp、/smt-slbd。
+ */
+const BOARDS: { key: BoardKey; subtitle: string }[] = [
+  { key: 'all', subtitle: '' },
+  { key: 'assembly', subtitle: '自动装配线 & 焊接' },
+  { key: 'burncal', subtitle: '烧录 & 标定' },
+];
 
 const COLORS = {
   ok: '#009A44',
@@ -16,7 +26,34 @@ const COLORS = {
   danger: '#C63527',
   dangerText: '#f09595',
   blue: '#004EA2',
+  muted: '#7A8087',
 };
+
+/**
+ * 合格率着色阈值（按工序分别设定，单位：比率）：
+ *  - 烧录 / 标定：<99% 红；99% ~ <100% 黄；=100% 绿
+ *  - 焊接：<95% 红；95% ~ <98% 黄；≥98% 绿
+ *  - 自动装配线：<80% 红；80% ~ <90% 黄；≥90% 绿
+ * 边界说明：按「低于 X 为红」的字面口径，恰好等于 X 时归入黄色区间（即 >= X）。
+ */
+const PASS_RULES: Record<string, { red: number; green: number }> = {
+  burn: { red: 0.99, green: 1.0 },
+  cal: { red: 0.99, green: 1.0 },
+  weld: { red: 0.95, green: 0.98 },
+  auto: { red: 0.8, green: 0.9 },
+};
+
+const EPS = 1e-6;
+
+/** 合格率文字颜色；无规则（如整体合格率跨多工序）或无可判定产出时为中性灰 */
+function passColor(rate: number | null, craft: string): string {
+  if (rate === null) return COLORS.muted;
+  const rule = PASS_RULES[craft];
+  if (!rule) return COLORS.muted;
+  if (rate < rule.red - EPS) return COLORS.danger;
+  if (rate < rule.green - EPS) return COLORS.warn;
+  return COLORS.ok;
+}
 
 function statusColor(status: string): [string, string] {
   if (status === 'danger') return [COLORS.danger, COLORS.dangerText];
@@ -26,6 +63,8 @@ function statusColor(status: string): [string, string] {
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 const pct = (r: number) => (r * 100).toFixed(1);
+/** 合格率：null（完成数为 0）显示「—」 */
+const pass = (r: number | null) => (r === null ? '—' : `${pct(r)}%`);
 
 function orderStatusColor(status: string): string {
   if (status === '已完成') return COLORS.ok;
@@ -54,21 +93,42 @@ function StationCard({ s, onClick }: { s: Station; onClick: (e: React.MouseEvent
       <div className="yf-card-foot">
         <span>工单 {fmt(s.plan)}</span>
         <span>完成 {fmt(s.done)}</span>
+        <span style={{ color: passColor(s.passRate, s.craft) }}>合格率 {pass(s.passRate)}</span>
       </div>
     </div>
   );
 }
 
-function Metric({ label, value, color, small }: { label: string; value: string; color?: string; small?: boolean }) {
+function Metric({
+  label,
+  value,
+  color,
+  size,
+  sub,
+  subColor,
+}: {
+  label: string;
+  value: string;
+  color?: string;
+  size?: number;
+  sub?: string;
+  subColor?: string;
+}) {
   return (
     <div className="yf-metric">
       <div className="yf-metric-label">{label}</div>
-      <div className="yf-metric-value" style={color ? { color } : small ? { fontSize: 22 } : undefined}>{value}</div>
+      <div
+        className="yf-metric-value"
+        style={color || size ? { ...(color ? { color } : {}), ...(size ? { fontSize: size } : {}) } : undefined}
+      >
+        {value}
+      </div>
+      {sub && <div className="yf-metric-sub" style={subColor ? { color: subColor } : undefined}>{sub}</div>}
     </div>
   );
 }
 
-export default function DashboardPage() {
+export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<Station | null>(null);
@@ -79,9 +139,11 @@ export default function DashboardPage() {
   const scrollPausedRef = useRef(false);
   const resumeTimerRef = useRef(0);
 
+  const meta = BOARDS.find((b) => b.key === board) || BOARDS[0];
+
   const load = async () => {
     try {
-      const d = await fetchDashboard();
+      const d = await fetchDashboard(board);
       setData(d);
       setError('');
     } catch (e: any) {
@@ -90,10 +152,18 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
+    // 切换看板时先清空，避免上一块看板的数据残留
+    setData(null);
+    setDetail(null);
     load();
     const timer = setInterval(load, 60000); // 每 60 秒刷新
     return () => clearInterval(timer);
-  }, []);
+  }, [board]);
+
+  // 浏览器标签页标题：首页保持「计划完成率看板」，分工艺看板带后缀便于区分多标签
+  useEffect(() => {
+    document.title = meta.subtitle ? `计划完成率看板 · ${meta.subtitle}` : '计划完成率看板';
+  }, [meta.subtitle]);
 
   // 布局判定：内容放得下时贴顶撑满并隐藏第二份；放不下时才进入可滚动模式（两份内容首尾相接）
   useLayoutEffect(() => {
@@ -134,7 +204,7 @@ export default function DashboardPage() {
       ro.disconnect();
       window.removeEventListener('resize', adjust);
     };
-  }, [data]);
+  }, [data, board]);
 
   // 自动循环滚动：直接驱动原生 scrollTop，用户手动滑动天然优先
   useEffect(() => {
@@ -186,27 +256,22 @@ export default function DashboardPage() {
   };
 
   const overallColor = data ? statusColor(data.overall.status)[1] : undefined;
-  const autoStatus = data && data.base > 0 ? (data.auto.rate / data.base < 0.83 ? 'danger' : data.auto.rate / data.base <= 0.9 ? 'warn' : 'ok') : 'ok';
-  const weldStatus = data && data.base > 0 ? (data.weld.rate / data.base < 0.83 ? 'danger' : data.weld.rate / data.base <= 0.9 ? 'warn' : 'ok') : 'ok';
+  const groups = data?.groups || [];
+  // 指标卡数量 = 整体 + 各工序分组 + 计划/完成
+  const metricCols = Math.max(1, groups.length + 2);
+  // 5 列以上（首页四工序）收紧字号，避免「计划 / 完成」这类长数字挤压换行
+  const dense = metricCols >= 5;
 
-  const groups = data ? (
+  const groupNodes = data ? (
     <>
-      {data.autoStations.length > 0 && (
-        <div className="yf-group">
-          <div className="yf-group-title">自动装配线</div>
+      {groups.map((g) => (
+        <div className="yf-group" key={g.key}>
+          <div className="yf-group-title">{g.label}</div>
           <div className="yf-grid">
-            {data.autoStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
+            {g.stations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
           </div>
         </div>
-      )}
-      {data.weldStations.length > 0 && (
-        <div className="yf-group">
-          <div className="yf-group-title">焊接</div>
-          <div className="yf-grid">
-            {data.weldStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
-          </div>
-        </div>
-      )}
+      ))}
     </>
   ) : null;
 
@@ -217,18 +282,41 @@ export default function DashboardPage() {
           <div className="yf-logo"><img src={LOGO} alt="延锋" /></div>
           <div className="yf-title">
             <div className="yf-t1">计划完成率看板</div>
-            <div className="yf-t2">自动装配线 &amp; 焊接</div>
+            {meta.subtitle && <div className="yf-t2">{meta.subtitle}</div>}
           </div>
           <div className="yf-meta">
             <div className="yf-d">{data ? `${data.dateText} ${data.shift}` : '加载中…'}</div>
             <div className="yf-f">{data ? `获取数据 ${data.fetchTime}` : ''}</div>
           </div>
         </div>
-        <div className="yf-metrics">
-          <Metric label="整体完成率" value={data ? `${pct(data.overall.rate)}%` : '—'} color={overallColor} />
-          <Metric label="自动装配线完成率" value={data ? `${pct(data.auto.rate)}%` : '—'} color={data ? statusColor(autoStatus)[1] : undefined} />
-          <Metric label="焊接完成率" value={data ? `${pct(data.weld.rate)}%` : '—'} color={data ? statusColor(weldStatus)[1] : undefined} />
-          <Metric label="计划 / 完成" value={data ? `${fmt(data.overall.plan)} / ${fmt(data.overall.done)}` : '—'} small />
+        <div
+          className={`yf-metrics${dense ? ' is-dense' : ''}`}
+          style={{ gridTemplateColumns: `repeat(${metricCols}, 1fr)` }}
+        >
+          <Metric
+            label="整体完成率"
+            value={data ? `${pct(data.overall.rate)}%` : '—'}
+            color={overallColor}
+            size={dense ? 24 : undefined}
+            sub={data ? `合格率 ${pass(data.overall.passRate)}` : undefined}
+          />
+          {data &&
+            groups.map((g) => (
+              <Metric
+                key={g.key}
+                label={`${g.label}完成率`}
+                value={`${pct(g.rate)}%`}
+                color={statusColor(g.status)[1]}
+                size={dense ? 24 : undefined}
+                sub={`合格率 ${pass(g.passRate)}`}
+                subColor={passColor(g.passRate, g.key)}
+              />
+            ))}
+          <Metric
+            label="计划 / 完成"
+            value={data ? `${fmt(data.overall.plan)} / ${fmt(data.overall.done)}` : '—'}
+            size={dense ? 17 : 22}
+          />
         </div>
       </div>
 
@@ -238,12 +326,13 @@ export default function DashboardPage() {
           <div className="yf-content" ref={contentRef}>
             {error && <div className="yf-error">MES 数据获取失败：{error}（60 秒后自动重试）</div>}
             {!data && !error && <div className="yf-error">正在从 MES 获取当班工单数据…</div>}
-            {groups}
+            {data && groups.length === 0 && <div className="yf-error">当班暂无计入的工单</div>}
+            {groupNodes}
           </div>
           {/* 仅溢出滚动时渲染第二份内容，完整显示时不存在克隆节点 */}
           {overflowing && (
             <div className="yf-content yf-clone" aria-hidden="true">
-              {groups}
+              {groupNodes}
             </div>
           )}
         </div>
@@ -253,7 +342,11 @@ export default function DashboardPage() {
           <div className="yf-detail" onClick={(e) => e.stopPropagation()}>
             <div className="yf-detail-head">
               <div className="yf-detail-title">{detail.station} · {detail.line} · {detail.desc}</div>
-              <div className="yf-detail-summary">工单 {fmt(detail.plan)}　完成 {fmt(detail.done)}　完成率 {pct(detail.rate)}%</div>
+              <div className="yf-detail-summary">
+                工单 {fmt(detail.plan)}　完成 {fmt(detail.done)}　完成率 {pct(detail.rate)}%
+                　可疑品 {fmt(detail.suspect)}　合格率{' '}
+                <span style={{ color: passColor(detail.passRate, detail.craft) }}>{pass(detail.passRate)}</span>
+              </div>
             </div>
             <table className="yf-detail-table">
               <thead>

@@ -32,9 +32,13 @@
 .yf-d { font-size: 15px; font-weight: 500; color: var(--text); }
 .yf-f { font-size: 12px; color: var(--muted); margin-top: 4px; }
 .yf-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 14px; }
-.yf-metric { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--blue); border-radius: 8px; padding: 16px 18px; }
+.yf-metric { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--blue); border-radius: 8px; padding: 16px 18px; min-width: 0; }
+/* 四工序同屏（5~6 张指标卡）时收紧内边距与标签字号，避免数字被挤压换行 */
+.yf-metrics.is-dense { gap: 10px; }
+.yf-metrics.is-dense .yf-metric { padding: 12px 13px; border-left-width: 3px; }
+.yf-metrics.is-dense .yf-metric-label { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .yf-metric-label { font-size: 13px; color: var(--muted); }
-.yf-metric-value { font-size: 28px; font-weight: 500; margin-top: 6px; line-height: 1.2; }
+.yf-metric-value { font-size: 28px; font-weight: 500; margin-top: 6px; line-height: 1.2; white-space: nowrap; }
 .yf-stage-wrap { flex: 1 1 auto; min-height: 0; position: relative; display: flex; }
 .yf-stage { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; position: relative; scrollbar-width: none; -ms-overflow-style: none; overscroll-behavior: contain; }
 .yf-stage::-webkit-scrollbar { display: none; }
@@ -53,8 +57,8 @@
 .yf-card-foot { margin-top: auto; }
 .yf-group { margin-bottom: 14px; }
 .yf-group-title { font-size: 18px; font-weight: 500; color: var(--blue); margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
-.yf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-.yf-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 15px; min-width: 0; cursor: pointer; transition: border-color .15s ease; }
+.yf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.yf-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 13px; min-width: 0; cursor: pointer; transition: border-color .15s ease; overflow: hidden; }
 .yf-card:hover { border-color: var(--blue); }
 .yf-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; flex-wrap: nowrap; }
 .yf-card-id { min-width: 0; flex: 1 1 auto; }
@@ -63,9 +67,28 @@
 .yf-line { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .yf-desc { font-size: 12px; color: var(--muted); margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .yf-card-rate { font-size: 15px; font-weight: 500; white-space: nowrap; flex: 0 0 auto; }
+/* 指标卡副行：整体/各工序的合格率 */
+.yf-metric-sub { font-size: 12px; color: var(--muted); margin-top: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.yf-metrics.is-dense .yf-metric-sub { font-size: 11px; margin-top: 3px; }
 .yf-track-bar { height: 7px; background: #E8EEF6; border-radius: 4px; overflow: hidden; margin: 12px 0 10px; }
 .yf-fill { height: 100%; border-radius: 4px; }
-.yf-card-foot { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+/*
+ * 底部三格：工单（左） / 完成（中） / 合格率（右）。
+ * 用 flex + space-between：两侧留白相等，因此「完成」正好居中于
+ * 「工单 xxx」结束与「合格率 xxx」开始之间的空白区（即严格按整行居中）。
+ * 三格均不收缩、不换行，避免数字被压缩或互相叠字。
+ */
+.yf-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.yf-card-foot > span { flex: 0 0 auto; white-space: nowrap; }
 .yf-error { padding: 16px; color: #C63527; font-size: 13px; }
 .yf-detail { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 20; max-height: 62%; overflow: auto; background: var(--surface); border: 1px solid var(--blue); border-radius: 8px; padding: 16px 20px 14px; box-shadow: 0 10px 32px rgba(0,40,90,.18); }
 .yf-detail-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }

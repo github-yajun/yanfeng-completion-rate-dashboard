@@ -4,13 +4,23 @@ import { Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import NotFound from './pages/NotFound/NotFound';
 import DashboardPage from './pages/DashboardPage/DashboardPage';
+import BurnCalPage from './pages/BurnCalPage/BurnCalPage';
 import './pages/DashboardPage/dashboard.css';
 
+/**
+ * 三条访问地址（basename = /app/app_17k6t7t412g）：
+ *  - /         全部工序：烧录 + 标定 + 焊接 + 自动装配线（不显示副标题）
+ *  - /smt-hjzp 自动装配线 & 焊接 → https://yanfeng.feishuapp.com/app/app_17k6t7t412g/smt-hjzp
+ *  - /smt-slbd 烧录 & 标定      → https://yanfeng.feishuapp.com/app/app_17k6t7t412g/smt-slbd
+ * 副标题与工位清单均由后端看板注册表下发，路由只负责指定看板标识。
+ */
 const RoutesComponent = () => {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<DashboardPage />} />
+        <Route index element={<DashboardPage board="all" />} />
+        <Route path="smt-hjzp" element={<DashboardPage board="assembly" />} />
+        <Route path="smt-slbd" element={<BurnCalPage />} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>

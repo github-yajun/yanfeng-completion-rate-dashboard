@@ -1,5 +1,8 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 
+/** 看板标识：all = 全部工序（首页），assembly = 自动装配线 & 焊接，burncal = 烧录 & 标定 */
+export type BoardKey = 'all' | 'assembly' | 'burncal';
+
 export interface WorkOrderRow {
   no: string;
   part: string;
@@ -12,33 +15,57 @@ export interface WorkOrderRow {
 export interface Station {
   station: string;
   line: string;
-  craft: 'auto' | 'weld';
+  craft: 'auto' | 'weld' | 'burn' | 'cal';
   desc: string;
   plan: number;
   done: number;
   rate: number;
+  /** 可疑品数量（MES suspiciousPartQty 之和） */
+  suspect: number;
+  /** 合格率 = 1 - 可疑品数 / 完成数；完成数为 0 时为 null */
+  passRate: number | null;
   status: 'ok' | 'warn' | 'danger';
   orders: WorkOrderRow[];
   orderTotal: number;
 }
 
+/** 工序分组：烧录 / 标定 / 自动装配线 / 焊接 —— 由后端按看板配置下发 */
+export interface StationGroup {
+  key: string;
+  label: string;
+  plan: number;
+  done: number;
+  rate: number;
+  suspect: number;
+  passRate: number | null;
+  status: 'ok' | 'warn' | 'danger';
+  stations: Station[];
+}
+
 export interface DashboardData {
+  board: BoardKey;
+  subtitle: string;
   dateText: string;
   shift: string;
   fetchTime: string;
   base: number;
-  overall: { plan: number; done: number; rate: number; status: string };
-  auto: { plan: number; done: number; rate: number };
-  weld: { plan: number; done: number; rate: number };
-  autoStations: Station[];
-  weldStations: Station[];
+  overall: {
+    plan: number;
+    done: number;
+    rate: number;
+    suspect: number;
+    passRate: number | null;
+    status: string;
+  };
+  groups: StationGroup[];
 }
 
 /** 拉取看板实时数据（后端每 60 秒从 MES 抓取并汇总） */
-export async function fetchDashboard(): Promise<DashboardData> {
+export async function fetchDashboard(board: BoardKey): Promise<DashboardData> {
   const response = await axiosForBackend({
     url: '/api/dashboard/completion',
     method: 'GET',
+    params: { board },
   });
   return response.data as DashboardData;
 }
