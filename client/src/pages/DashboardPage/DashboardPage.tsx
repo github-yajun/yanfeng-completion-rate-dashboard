@@ -12,12 +12,13 @@ const DETAIL_AUTO_CLOSE = 6000;
 
 /**
  * 看板清单：副标题（为空表示该页不显示副标题）。
- * 页面之间不做底部导航，切换只走地址：/ = 全部工序、/smt-hjzp、/smt-slbd。
+ * 页面之间不做底部导航，切换只走地址：/ = 全部工序、/smt-hjzp、/smt-slbd、/zpcj。
  */
 const BOARDS: { key: BoardKey; subtitle: string }[] = [
   { key: 'all', subtitle: '' },
   { key: 'assembly', subtitle: '自动装配线 & 焊接' },
   { key: 'burncal', subtitle: '烧录 & 标定' },
+  { key: 'zpcj', subtitle: '装配车间' },
 ];
 
 const COLORS = {
@@ -36,6 +37,7 @@ const COLORS = {
  *  - 烧录 / 标定：<99% 红；99% ~ <100% 黄；=100% 绿
  *  - 焊接：<95% 红；95% ~ <98% 黄；≥98% 绿
  *  - 自动装配线：<80% 红；80% ~ <90% 黄；≥90% 绿
+ *  - 装配车间（灯板焊接 / 化妆镜 / 点亮老化 / 其他 / 下线测试 / 总成装配）：<95% 红；95% ~ <98% 黄；≥98% 绿
  * 边界说明：按「低于 X 为红」的字面口径，恰好等于 X 时归入黄色区间（即 >= X）。
  */
 const PASS_RULES: Record<string, { red: number; green: number }> = {
@@ -43,6 +45,12 @@ const PASS_RULES: Record<string, { red: number; green: number }> = {
   cal: { red: 0.99, green: 1.0 },
   weld: { red: 0.95, green: 0.98 },
   auto: { red: 0.8, green: 0.9 },
+  hj: { red: 0.95, green: 0.98 },
+  hzj: { red: 0.95, green: 0.98 },
+  dhlh: { red: 0.95, green: 0.98 },
+  qt: { red: 0.95, green: 0.98 },
+  xxcs: { red: 0.95, green: 0.98 },
+  zp: { red: 0.95, green: 0.98 },
 };
 
 const EPS = 1e-6;
@@ -267,7 +275,9 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   const overallColor = data ? statusColor(data.overall.status)[1] : undefined;
   const groups = data?.groups || [];
   // 指标卡数量 = 整体 + 各工序分组 + 计划/完成
-  const metricCols = Math.max(1, groups.length + 2);
+  const metricTotal = Math.max(1, groups.length + 2);
+  // 超过 6 张时折成两行（装配车间 6 个分组 → 8 张卡 → 每行 4 张）
+  const metricCols = metricTotal <= 6 ? metricTotal : Math.ceil(metricTotal / 2);
   // 5 列以上（首页四工序）收紧字号，避免「计划 / 完成」这类长数字挤压换行
   const dense = metricCols >= 5;
 

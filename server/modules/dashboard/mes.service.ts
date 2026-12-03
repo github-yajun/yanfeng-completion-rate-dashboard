@@ -16,68 +16,237 @@ const MES_BASE = 'https://1.94.190.109:86';
 const MES_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0';
 
 /** 工序标识（同时作为前端分组的 key） */
-type Craft = 'auto' | 'weld' | 'burn' | 'cal';
+type Craft =
+  | 'auto'
+  | 'weld'
+  | 'burn'
+  | 'cal'
+  // 装配车间
+  | 'hj'
+  | 'hzj'
+  | 'dhlh'
+  | 'qt'
+  | 'xxcs'
+  | 'zp';
 
-/** 看板标识：all = 全部工序（首页），assembly = 自动装配线 & 焊接，burncal = 烧录 & 标定 */
-export type BoardKey = 'all' | 'assembly' | 'burncal';
+/** 看板标识：all = 全部工序（首页），assembly = 自动装配线 & 焊接，burncal = 烧录 & 标定，zpcj = 装配车间 */
+export type BoardKey = 'all' | 'assembly' | 'burncal' | 'zpcj';
+
+/** 工位定义：[工位代码, 产线代码]。用数组而非对象，因为装配车间存在同一工位代码挂多条产线的情况（如 ZP010） */
+type StationDef = [station: string, line: string];
 
 interface GroupDef {
   key: Craft;
   label: string;
-  /** 工位代码 -> 产线代码 */
-  stations: Record<string, string>;
+  stations: StationDef[];
 }
 
-/** 各工序的工位 -> 产线映射：工位清单的唯一来源，看板只做组合 */
-const STATIONS: Record<Craft, Record<string, string>> = {
-  auto: {
-    FCTZDFB3: 'L13C108A',
-    FCTZDFB4: 'L13C108B',
-    FCTZDFB6: 'L13C108C',
-    FCTZDFB7: 'L13C108D',
-    FCTZDFB8: 'L13C108E',
-    FCTZDFB9: 'L13C108F',
-  },
-  weld: {
-    SGHJ001: 'L17C108HJA',
-    SMTHJ007: 'L09C108F',
-    'SMTHJ-010': 'L09C108V',
-    'SMTHJ-008': 'L09C108S',
-  },
-  burn: {
-    SMTS001: 'L11C108A',
-    SMTS002: 'L11C108B',
-    SMTS003: 'L11C108C',
-    SMTS004: 'L11C108D',
-    SMTS005: 'L11C108E',
-    SMTS006: 'L11C108H',
-  },
-  cal: {
-    SMTB001: 'L12C108A',
-    SMTB002: 'L12C108B',
-    SMTB003: 'L12C108C',
-    SMTB004: 'L12C108D',
-    SMTB005: 'L12C108E',
-    SMTB006: 'L12C108F',
-    SMTB007: 'L12C108G',
-    SMTB008: 'L12C108H',
-    SMTB009: 'L12C108I',
-    SMTB010: 'L12C108J',
-    SMTB011: 'L12C108K',
-    SMTB012: 'L12C108L',
-    SMTB013: 'L12C108M',
-    SMTB014: 'L12C108S',
-    SMTB015: 'L12C108O',
-    SMTB016: 'L12C108P',
-    SMTB017: 'L12C108W',
-    SMTB018: 'L12C108X',
-    SMTB019: 'L12C108Y',
-    SMTB020: 'L12C108Z',
-    SMTB021: 'L12C108AJ',
-    SMTB022: 'L12C108AK',
-    SMTB023: 'L12C108AL',
-    SMTB024: 'L12C108AM',
-  },
+/** 各工序的工位清单：全系统唯一来源，看板只做组合 */
+const STATIONS: Record<Craft, StationDef[]> = {
+  auto: [
+    ['FCTZDFB3', 'L13C108A'],
+    ['FCTZDFB4', 'L13C108B'],
+    ['FCTZDFB6', 'L13C108C'],
+    ['FCTZDFB7', 'L13C108D'],
+    ['FCTZDFB8', 'L13C108E'],
+    ['FCTZDFB9', 'L13C108F'],
+  ],
+  weld: [
+    ['SGHJ001', 'L17C108HJA'],
+    ['SMTHJ007', 'L09C108F'],
+    ['SMTHJ-010', 'L09C108V'],
+    ['SMTHJ-008', 'L09C108S'],
+  ],
+  burn: [
+    ['SMTS001', 'L11C108A'],
+    ['SMTS002', 'L11C108B'],
+    ['SMTS003', 'L11C108C'],
+    ['SMTS004', 'L11C108D'],
+    ['SMTS005', 'L11C108E'],
+    ['SMTS006', 'L11C108H'],
+  ],
+  cal: [
+    ['SMTB001', 'L12C108A'],
+    ['SMTB002', 'L12C108B'],
+    ['SMTB003', 'L12C108C'],
+    ['SMTB004', 'L12C108D'],
+    ['SMTB005', 'L12C108E'],
+    ['SMTB006', 'L12C108F'],
+    ['SMTB007', 'L12C108G'],
+    ['SMTB008', 'L12C108H'],
+    ['SMTB009', 'L12C108I'],
+    ['SMTB010', 'L12C108J'],
+    ['SMTB011', 'L12C108K'],
+    ['SMTB012', 'L12C108L'],
+    ['SMTB013', 'L12C108M'],
+    ['SMTB014', 'L12C108S'],
+    ['SMTB015', 'L12C108O'],
+    ['SMTB016', 'L12C108P'],
+    ['SMTB017', 'L12C108W'],
+    ['SMTB018', 'L12C108X'],
+    ['SMTB019', 'L12C108Y'],
+    ['SMTB020', 'L12C108Z'],
+    ['SMTB021', 'L12C108AJ'],
+    ['SMTB022', 'L12C108AK'],
+    ['SMTB023', 'L12C108AL'],
+    ['SMTB024', 'L12C108AM'],
+  ],
+  hj: [
+    ['HJ024', 'L03C108B'],
+    ['HJ014', 'L03C108A'],
+    ['HJ017', 'L02C108A'],
+    ['HJ023', 'L01C108L'],
+    ['HJ022', 'L01C108K'],
+    ['HJ021', 'L01C108J'],
+    ['HJ020', 'L01C108I'],
+    ['HJ018', 'L01C108G'],
+    ['HJ016', 'L01C108F'],
+    ['HJ013', 'L01C108E'],
+    ['HJ008', 'L01C108D'],
+    ['HJ003', 'L01C108C'],
+    ['HJ001', 'L01C108A'],
+  ],
+  hzj: [
+    ['YHCJ-L-FC', 'L17C108BE'],
+    ['F1L_HZJDGBZDTM', 'L12C108Q'],
+    ['D01_HZJZTHJSB', 'L09C108I'],
+    ['F1L_HZJZTHJSB', 'L09C108G'],
+  ],
+  dhlh: [
+    ['LH_03', 'L17C108CN'],
+    ['LH_02', 'L17C108CM'],
+    ['LH_01', 'L17C108CL'],
+  ],
+  qt: [
+    ['ITO002&4', 'O04C108A'],
+    ['TP001', 'O03C108A'],
+    ['DT001', 'L20C108A'],
+    ['BD001', 'L12C108N'],
+  ],
+  xxcs: [
+    ['EOL034', 'L28C108Z'],
+    ['EOL033', 'L28C108Y'],
+    ['EOL032', 'L28C108X'],
+    ['EOL031', 'L28C108W'],
+    ['EOL027', 'L28C108V'],
+    ['EOL026', 'L28C108U'],
+    ['EOL025', 'L28C108T'],
+    ['EOL024', 'L28C108S'],
+    ['EOL023', 'L28C108R'],
+    ['EOL022', 'L28C108Q'],
+    ['EOL021', 'L28C108P'],
+    ['EOL020', 'L28C108O'],
+    ['EOL018', 'L28C108N'],
+    ['EOL017', 'L28C108M'],
+    ['EOL016', 'L28C108L'],
+    ['EOL015', 'L28C108K'],
+    ['EOL011', 'L28C108I'],
+    ['EOL010', 'L28C108H'],
+    ['EOL009', 'L28C108G'],
+    ['EOL008', 'L28C108F'],
+    ['EOL007', 'L28C108E'],
+    ['EOL090', 'L28C108DE'],
+    ['EOL089', 'L28C108DD'],
+    ['EOL006', 'L28C108D'],
+    ['EOL096', 'L28C108CZ'],
+    ['EOL095', 'L28C108CY'],
+    ['EOL094', 'L28C108CX'],
+    ['EOL093', 'L28C108CV'],
+    ['EOL080', 'L28C108CU'],
+    ['EOL091', 'L28C108CT'],
+    ['EOL085', 'L28C108CR'],
+    ['EOL086', 'L28C108CQ'],
+    ['EOL092', 'L28C108CE'],
+    ['EOL002', 'L28C108CB'],
+    ['EOL083', 'L28C108BY'],
+    ['EOL082', 'L28C108BQ'],
+    ['EOL088', 'L28C108BP'],
+    ['EOL078', 'L28C108BL'],
+    ['EOL076', 'L28C108BJ'],
+    ['EOL075', 'L28C108BI'],
+    ['EOL074', 'L28C108BH'],
+    ['EOL073', 'L28C108BG'],
+    ['EOL071', 'L28C108BE'],
+    ['EOL070', 'L28C108BD'],
+    ['EOL068', 'L28C108BB'],
+    ['EOL066', 'L28C108AZ'],
+    ['EOL065', 'L28C108AY'],
+    ['EOL064', 'L28C108AX'],
+    ['EOL060', 'L28C108AT'],
+    ['EOL059', 'L28C108AS'],
+    ['EOL055', 'L28C108AO'],
+    ['EOL053', 'L28C108AN'],
+    ['EOL052', 'L28C108AM'],
+    ['EOL051', 'L28C108AL'],
+    ['EOL050', 'L28C108AK'],
+    ['EOL049', 'L28C108AJ'],
+    ['EOL048', 'L28C108AI'],
+    ['EOL047', 'L28C108AH'],
+    ['EOL045', 'L28C108AG'],
+    ['EOL044', 'L28C108AF'],
+    ['EOL043', 'L28C108AE'],
+    ['EOL041', 'L28C108AD'],
+    ['EOL040', 'L28C108AC'],
+    ['EOL039', 'L28C108AB'],
+    ['EOL035', 'L28C108AA'],
+    ['EOLX07', 'L17C108Z'],
+    ['EOL_X03', 'L17C108X'],
+    ['EOLX08', 'L17C108VAA'],
+    ['EOLX03', 'L17C108V'],
+    ['EOLX22', 'L17C108CR'],
+    ['EOLX21', 'L17C108CQ'],
+    ['EOLX20', 'L17C108CP'],
+    ['EOLX19', 'L17C108CK'],
+    ['EOLX18', 'L17C108CJ'],
+    ['EOLX17', 'L17C108CI'],
+    ['EOLX16', 'L17C108CH'],
+    ['EOLX15', 'L17C108CG'],
+    ['EOLX14', 'L17C108CF'],
+    ['EOLX13', 'L17C108CE'],
+    ['EOLX12', 'L17C108CD'],
+    ['EOLX11', 'L17C108CC'],
+    ['EOLX09', 'L17C108AW'],
+    ['EOLX06', 'L17C108AE'],
+    ['EOLX05', 'L17C108AD'],
+    ['EOLX04', 'L17C108AC'],
+    ['EOLX02', 'L17C108AB'],
+    ['EOLX01', 'L17C108AA'],
+  ],
+  zp: [
+    ['ZP027', 'L22C108B'],
+    ['ZP012', 'L22C108A'],
+    ['BMWZP', 'L19C108J'],
+    ['ZP015', 'L19C108D'],
+    ['ZP016', 'L19C108E'],
+    ['ZP017', 'L19C108F'],
+    ['ZP018', 'L19C108G'],
+    ['ZP009', 'L19C108C'],
+    ['ZP008', 'L19C108B'],
+    ['ZP007', 'L19C108A'],
+    ['ZP-020-L', 'L17C108S'],
+    ['ZP014', 'L17C108R'],
+    ['ZP010', 'L17C108Q'],
+    ['ZP024', 'L17C108P'],
+    ['ZP023', 'L17C108O'],
+    ['ZP022', 'L17C108N'],
+    ['ZP021', 'L17C108M'],
+    ['ZP020', 'L17C108L'],
+    ['ZP_JHA2', 'L17C108JHA1'],
+    ['ZP010', 'L17C108J'],
+    ['ZP009', 'L17C108I'],
+    ['ZP008', 'L17C108H'],
+    ['ZP007', 'L17C108G'],
+    ['ZP006', 'L17C108F'],
+    ['ZP005', 'L17C108E'],
+    ['ZP004', 'L17C108D'],
+    ['ZP003', 'L17C108C'],
+    ['ZP031', 'L17C108BY'],
+    ['ZP001', 'L17C108BA'],
+    ['ZP002', 'L17C108B'],
+    ['ZP001', 'L17C108A'],
+    ['ZP013', 'L08C108ZP'],
+    ['ZP014', 'L01C108B'],
+  ],
 };
 
 const CRAFT_LABELS: Record<Craft, string> = {
@@ -85,6 +254,12 @@ const CRAFT_LABELS: Record<Craft, string> = {
   weld: '焊接',
   burn: '烧录',
   cal: '标定',
+  hj: '灯板焊接',
+  hzj: '化妆镜',
+  dhlh: '点亮老化',
+  qt: '其他',
+  xxcs: '下线测试',
+  zp: '总成装配',
 };
 
 const group = (key: Craft): GroupDef => ({ key, label: CRAFT_LABELS[key], stations: STATIONS[key] });
@@ -107,12 +282,18 @@ const BOARDS: Record<BoardKey, { subtitle: string; groups: GroupDef[] }> = {
     subtitle: '烧录 & 标定',
     groups: [group('burn'), group('cal')],
   },
+  // 装配车间：六道工序，副标题为「装配车间」
+  zpcj: {
+    subtitle: '装配车间',
+    groups: [group('hj'), group('hzj'), group('dhlh'), group('qt'), group('xxcs'), group('zp')],
+  },
 };
 
 export const BOARD_KEYS = Object.keys(BOARDS) as BoardKey[];
 
 export function normalizeBoard(v?: string): BoardKey {
-  return v === 'assembly' || v === 'burncal' ? v : 'all';
+  if (v === 'assembly' || v === 'burncal' || v === 'zpcj') return v;
+  return 'all';
 }
 
 // 筛除的产线/工位（用户要求）
@@ -132,8 +313,9 @@ const DAY_REST = [[0, 10], [120, 130], [240, 270], [390, 400], [510, 520], [630,
 const NIGHT_REST = [[0, 10], [120, 130], [240, 270], [390, 400], [510, 520], [630, 640], [710, 720]];
 const NET_WORK_MIN = 630;
 
-// 结果缓存 TTL：多屏/多标签同时观看时只打一次 MES（前端 60 秒轮询，25 秒缓存足够新鲜）
-const CACHE_MS = 25000;
+// 结果缓存 TTL：多屏/多标签同时观看时只打一次 MES。
+// 装配车间单次需查 144 个产线（约 7 秒），40 秒缓存可让 60 秒轮询稳定复用同一次结果
+const CACHE_MS = 40000;
 
 interface WorkOrderRow {
   no: string;
@@ -447,14 +629,16 @@ export class MesService {
     const win = this.shiftWindow(new Date());
 
     // 拍平成待查询工位列表，按批次并发（每批 6 个），避免 MES 服务端限流
+    // 拍平成待查询工位列表；装配车间同一工位代码可能挂多条产线，故用「工位|产线」做聚合键
     const targets = def.groups.flatMap((g) =>
-      Object.entries(g.stations)
+      g.stations
         .filter(([st, line]) => !EXCLUDE_STATIONS.has(st) && !EXCLUDE_LINES.has(line))
-        .map(([st, line]) => ({ group: g.key, station: st, line })),
+        .map(([st, line]) => ({ group: g.key, station: st, line, key: `${st}|${line}` })),
     );
 
     const agg = new Map<string, StationAgg>();
-    const BATCH = 6;
+    // 每批 8 个：144 个工位约 6~8 秒跑完，再大容易触发 MES 侧限流
+    const BATCH = 8;
     for (let i = 0; i < targets.length; i += BATCH) {
       const batch = targets.slice(i, i + BATCH);
       const rows = await Promise.all(
@@ -466,7 +650,7 @@ export class MesService {
         ),
       );
       rows.forEach((r, idx) => {
-        if (r) agg.set(batch[idx].station, r);
+        if (r) agg.set(batch[idx].key, r);
       });
     }
 
@@ -479,8 +663,8 @@ export class MesService {
 
     const groups = def.groups
       .map((g) => {
-        const stations = Object.keys(g.stations)
-          .map((st) => agg.get(st))
+        const stations = g.stations
+          .map(([st, line]) => agg.get(`${st}|${line}`))
           .filter(Boolean)
           .sort((a, b) => (a as StationAgg).rate - (b as StationAgg).rate) as StationAgg[];
         const s = sum(stations);
