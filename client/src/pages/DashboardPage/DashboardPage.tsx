@@ -11,8 +11,8 @@ const RESUME_DELAY = 15000;
 
 /** 看板清单：路由与副标题（副标题在数据到达前也要显示，故前端保存一份） */
 export const BOARDS: { key: BoardKey; path: string; subtitle: string }[] = [
-  { key: 'assembly', path: '/', subtitle: '自动装配线 & 焊接' },
-  { key: 'burncal', path: '/burn-cal', subtitle: '烧录 & 标定' },
+  { key: 'assembly', path: '/smt-hjzp', subtitle: '自动装配线 & 焊接' },
+  { key: 'burncal', path: '/smt-slbd', subtitle: '烧录 & 标定' },
 ];
 
 const COLORS = {
