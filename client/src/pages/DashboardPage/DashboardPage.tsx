@@ -26,7 +26,34 @@ const COLORS = {
   danger: '#C63527',
   dangerText: '#f09595',
   blue: '#004EA2',
+  muted: '#7A8087',
 };
+
+/**
+ * 合格率着色阈值（按工序分别设定，单位：比率）：
+ *  - 烧录 / 标定：<99% 红；99% ~ <100% 黄；=100% 绿
+ *  - 焊接：<95% 红；95% ~ <98% 黄；≥98% 绿
+ *  - 自动装配线：<80% 红；80% ~ <90% 黄；≥90% 绿
+ * 边界说明：按「低于 X 为红」的字面口径，恰好等于 X 时归入黄色区间（即 >= X）。
+ */
+const PASS_RULES: Record<string, { red: number; green: number }> = {
+  burn: { red: 0.99, green: 1.0 },
+  cal: { red: 0.99, green: 1.0 },
+  weld: { red: 0.95, green: 0.98 },
+  auto: { red: 0.8, green: 0.9 },
+};
+
+const EPS = 1e-6;
+
+/** 合格率文字颜色；无规则（如整体合格率跨多工序）或无可判定产出时为中性灰 */
+function passColor(rate: number | null, craft: string): string {
+  if (rate === null) return COLORS.muted;
+  const rule = PASS_RULES[craft];
+  if (!rule) return COLORS.muted;
+  if (rate < rule.red - EPS) return COLORS.danger;
+  if (rate < rule.green - EPS) return COLORS.warn;
+  return COLORS.ok;
+}
 
 function statusColor(status: string): [string, string] {
   if (status === 'danger') return [COLORS.danger, COLORS.dangerText];
@@ -58,10 +85,7 @@ function StationCard({ s, onClick }: { s: Station; onClick: (e: React.MouseEvent
           </div>
           <div className="yf-desc">{s.desc}</div>
         </div>
-        <div className="yf-card-right">
-          <div className="yf-card-rate" style={{ color: text }}>{pct(s.rate)}%</div>
-          <div className="yf-card-pass">合格率 {pass(s.passRate)}</div>
-        </div>
+        <div className="yf-card-rate" style={{ color: text }}>{pct(s.rate)}%</div>
       </div>
       <div className="yf-track-bar">
         <div className="yf-fill" style={{ width: `${Math.min(100, Math.max(0, s.rate * 100))}%`, background: bar }} />
@@ -69,6 +93,7 @@ function StationCard({ s, onClick }: { s: Station; onClick: (e: React.MouseEvent
       <div className="yf-card-foot">
         <span>工单 {fmt(s.plan)}</span>
         <span>完成 {fmt(s.done)}</span>
+        <span style={{ color: passColor(s.passRate, s.craft) }}>合格率 {pass(s.passRate)}</span>
       </div>
     </div>
   );
@@ -80,12 +105,14 @@ function Metric({
   color,
   size,
   sub,
+  subColor,
 }: {
   label: string;
   value: string;
   color?: string;
   size?: number;
   sub?: string;
+  subColor?: string;
 }) {
   return (
     <div className="yf-metric">
@@ -96,7 +123,7 @@ function Metric({
       >
         {value}
       </div>
-      {sub && <div className="yf-metric-sub">{sub}</div>}
+      {sub && <div className="yf-metric-sub" style={subColor ? { color: subColor } : undefined}>{sub}</div>}
     </div>
   );
 }
@@ -282,6 +309,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
                 color={statusColor(g.status)[1]}
                 size={dense ? 24 : undefined}
                 sub={`合格率 ${pass(g.passRate)}`}
+                subColor={passColor(g.passRate, g.key)}
               />
             ))}
           <Metric
@@ -316,7 +344,8 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
               <div className="yf-detail-title">{detail.station} · {detail.line} · {detail.desc}</div>
               <div className="yf-detail-summary">
                 工单 {fmt(detail.plan)}　完成 {fmt(detail.done)}　完成率 {pct(detail.rate)}%
-                　可疑品 {fmt(detail.suspect)}　合格率 {pass(detail.passRate)}
+                　可疑品 {fmt(detail.suspect)}　合格率{' '}
+                <span style={{ color: passColor(detail.passRate, detail.craft) }}>{pass(detail.passRate)}</span>
               </div>
             </div>
             <table className="yf-detail-table">
