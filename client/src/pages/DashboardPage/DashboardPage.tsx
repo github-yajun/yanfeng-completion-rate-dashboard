@@ -7,6 +7,8 @@ const PATTERN = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket
 // 自动滚动速度 36px/s；用户手动滚动停止 15 秒后恢复自动滚动
 const AUTO_SCROLL_SPEED = 36;
 const RESUME_DELAY = 15000;
+// 工单详情浮层打开后 6 秒自动关闭
+const DETAIL_AUTO_CLOSE = 6000;
 
 /**
  * 看板清单：副标题（为空表示该页不显示副标题）。
@@ -249,6 +251,13 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
       window.clearTimeout(resumeTimerRef.current);
     };
   }, []);
+
+  // 工单详情浮层：打开后 6 秒自动关闭（大屏无人操作时不会一直挡着卡片）
+  useEffect(() => {
+    if (!detail) return;
+    const timer = window.setTimeout(() => setDetail(null), DETAIL_AUTO_CLOSE);
+    return () => window.clearTimeout(timer);
+  }, [detail]);
 
   const openDetail = (e: React.MouseEvent, s: Station) => {
     e.stopPropagation();
