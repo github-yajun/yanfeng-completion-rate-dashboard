@@ -296,7 +296,12 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
 
   return (
     <div className="yf-page" onClick={() => setDetail(null)}>
-      <div className="yf-bg" aria-hidden="true" />
+      {/* 背景纹样用 <img> 而不是 CSS background-image：
+          线上 CSS 由 CDN 域名加载，CSS 里的 /spark/... 绝对路径会被解析到 CDN 域名下导致 404；
+          <img src> 以页面域名解析，才能拿到存储对象。 */}
+      <div className="yf-bg" aria-hidden="true">
+        <img src={PATTERN} alt="" />
+      </div>
       <div className="yf-top">
         <div className="yf-header">
           <div className="yf-logo"><img src={LOGO} alt="延锋" /></div>
