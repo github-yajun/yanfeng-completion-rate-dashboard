@@ -308,9 +308,12 @@ const STATUS_TEXT: Record<number, string> = { 20: '已发布', 30: '在加工', 
 // 单工位最多回传的工单明细条数（防止 60 秒轮询响应过大）
 const MAX_ORDERS_PER_STATION = 20;
 
-// 班次休息时间（分钟，自班次起点 06:30 / 18:30 起算），早/夜各 90min，净工作 630min
-const DAY_REST = [[0, 10], [120, 130], [240, 270], [390, 400], [510, 520], [630, 640], [710, 720]];
-const NIGHT_REST = [[0, 10], [120, 130], [240, 270], [390, 400], [510, 520], [630, 640], [710, 720]];
+// 班次休息时间（分钟区间，自班次起点 06:30 / 18:30 起算）
+// 早班：06:30-06:45 / 08:45-09:00 / 11:00-11:30 / 14:45-15:00 / 18:15-18:30
+// 晚班：18:30-18:45 / 20:45-21:00 / 23:00-23:30 / 02:45-03:00 / 06:15-06:30
+// 早/夜各 90min，净工作 630min
+const DAY_REST = [[0, 15], [135, 150], [270, 300], [495, 510], [705, 720]];
+const NIGHT_REST = [[0, 15], [135, 150], [270, 300], [495, 510], [705, 720]];
 const NET_WORK_MIN = 630;
 
 // 结果缓存 TTL：多屏/多标签同时观看时只打一次 MES。
@@ -464,7 +467,9 @@ export class MesService {
     const bj = new Date(now.getTime() + 8 * 60 * 60 * 1000);
     const h = bj.getUTCHours();
     const m = bj.getUTCMinutes();
-    const night = h >= 18 || h < 6;
+    // 班次分界：早班 06:30–18:30（390–1110min），晚班 18:30–次日 06:30
+    const t = h * 60 + m;
+    const night = t >= 1110 || t < 390;
     const y = bj.getUTCFullYear();
     const mo = String(bj.getUTCMonth() + 1).padStart(2, '0');
     const d = String(bj.getUTCDate()).padStart(2, '0');
@@ -488,7 +493,8 @@ export class MesService {
       const ed = String(endDay.getUTCDate()).padStart(2, '0');
       start = `${sy}-${smo}-${sd} 18:30:00`;
       end = `${ey}-${emo}-${ed} 06:30:00`;
-      const mins = (h >= 18 ? h - 18 : h + 6) * 60 + m;
+      // 已过分钟：以 18:30 为起点（0 点前按 h>=18、0 点后按 h+24 折算到同一天）
+      const mins = (h >= 18 ? h * 60 + m : (h + 24) * 60 + m) - 1110;
       elapsedMin = Math.max(0, mins);
     }
 
