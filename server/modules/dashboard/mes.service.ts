@@ -18,8 +18,8 @@ const MES_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KH
 /** 工序标识（同时作为前端分组的 key） */
 type Craft = 'auto' | 'weld' | 'burn' | 'cal';
 
-/** 看板标识：assembly = 自动装配线 & 焊接，burncal = 烧录 & 标定 */
-export type BoardKey = 'assembly' | 'burncal';
+/** 看板标识：all = 全部工序（首页），assembly = 自动装配线 & 焊接，burncal = 烧录 & 标定 */
+export type BoardKey = 'all' | 'assembly' | 'burncal';
 
 interface GroupDef {
   key: Craft;
@@ -28,91 +28,91 @@ interface GroupDef {
   stations: Record<string, string>;
 }
 
+/** 各工序的工位 -> 产线映射：工位清单的唯一来源，看板只做组合 */
+const STATIONS: Record<Craft, Record<string, string>> = {
+  auto: {
+    FCTZDFB3: 'L13C108A',
+    FCTZDFB4: 'L13C108B',
+    FCTZDFB6: 'L13C108C',
+    FCTZDFB7: 'L13C108D',
+    FCTZDFB8: 'L13C108E',
+    FCTZDFB9: 'L13C108F',
+  },
+  weld: {
+    SGHJ001: 'L17C108HJA',
+    SMTHJ007: 'L09C108F',
+    'SMTHJ-010': 'L09C108V',
+    'SMTHJ-008': 'L09C108S',
+  },
+  burn: {
+    SMTS001: 'L11C108A',
+    SMTS002: 'L11C108B',
+    SMTS003: 'L11C108C',
+    SMTS004: 'L11C108D',
+    SMTS005: 'L11C108E',
+    SMTS006: 'L11C108H',
+  },
+  cal: {
+    SMTB001: 'L12C108A',
+    SMTB002: 'L12C108B',
+    SMTB003: 'L12C108C',
+    SMTB004: 'L12C108D',
+    SMTB005: 'L12C108E',
+    SMTB006: 'L12C108F',
+    SMTB007: 'L12C108G',
+    SMTB008: 'L12C108H',
+    SMTB009: 'L12C108I',
+    SMTB010: 'L12C108J',
+    SMTB011: 'L12C108K',
+    SMTB012: 'L12C108L',
+    SMTB013: 'L12C108M',
+    SMTB014: 'L12C108S',
+    SMTB015: 'L12C108O',
+    SMTB016: 'L12C108P',
+    SMTB017: 'L12C108W',
+    SMTB018: 'L12C108X',
+    SMTB019: 'L12C108Y',
+    SMTB020: 'L12C108Z',
+    SMTB021: 'L12C108AJ',
+    SMTB022: 'L12C108AK',
+    SMTB023: 'L12C108AL',
+    SMTB024: 'L12C108AM',
+  },
+};
+
+const CRAFT_LABELS: Record<Craft, string> = {
+  auto: '自动装配线',
+  weld: '焊接',
+  burn: '烧录',
+  cal: '标定',
+};
+
+const group = (key: Craft): GroupDef => ({ key, label: CRAFT_LABELS[key], stations: STATIONS[key] });
+
 /**
- * 看板注册表：每个看板 = 副标题 + 若干工序分组 + 各组的工位/产线映射。
+ * 看板注册表：每个看板 = 副标题（可为空，即不显示副标题）+ 若干工序分组。
  * 新增一块看板只需在此加一项，前后端无需改结构。
  */
 const BOARDS: Record<BoardKey, { subtitle: string; groups: GroupDef[] }> = {
+  // 首页：四道工序全看，不显示副标题
+  all: {
+    subtitle: '',
+    groups: [group('burn'), group('cal'), group('weld'), group('auto')],
+  },
   assembly: {
     subtitle: '自动装配线 & 焊接',
-    groups: [
-      {
-        key: 'auto',
-        label: '自动装配线',
-        stations: {
-          FCTZDFB3: 'L13C108A',
-          FCTZDFB4: 'L13C108B',
-          FCTZDFB6: 'L13C108C',
-          FCTZDFB7: 'L13C108D',
-          FCTZDFB8: 'L13C108E',
-          FCTZDFB9: 'L13C108F',
-        },
-      },
-      {
-        key: 'weld',
-        label: '焊接',
-        stations: {
-          SGHJ001: 'L17C108HJA',
-          SMTHJ007: 'L09C108F',
-          'SMTHJ-010': 'L09C108V',
-          'SMTHJ-008': 'L09C108S',
-        },
-      },
-    ],
+    groups: [group('auto'), group('weld')],
   },
   burncal: {
     subtitle: '烧录 & 标定',
-    groups: [
-      {
-        key: 'burn',
-        label: '烧录',
-        stations: {
-          SMTS001: 'L11C108A',
-          SMTS002: 'L11C108B',
-          SMTS003: 'L11C108C',
-          SMTS004: 'L11C108D',
-          SMTS005: 'L11C108E',
-          SMTS006: 'L11C108H',
-        },
-      },
-      {
-        key: 'cal',
-        label: '标定',
-        stations: {
-          SMTB001: 'L12C108A',
-          SMTB002: 'L12C108B',
-          SMTB003: 'L12C108C',
-          SMTB004: 'L12C108D',
-          SMTB005: 'L12C108E',
-          SMTB006: 'L12C108F',
-          SMTB007: 'L12C108G',
-          SMTB008: 'L12C108H',
-          SMTB009: 'L12C108I',
-          SMTB010: 'L12C108J',
-          SMTB011: 'L12C108K',
-          SMTB012: 'L12C108L',
-          SMTB013: 'L12C108M',
-          SMTB014: 'L12C108S',
-          SMTB015: 'L12C108O',
-          SMTB016: 'L12C108P',
-          SMTB017: 'L12C108W',
-          SMTB018: 'L12C108X',
-          SMTB019: 'L12C108Y',
-          SMTB020: 'L12C108Z',
-          SMTB021: 'L12C108AJ',
-          SMTB022: 'L12C108AK',
-          SMTB023: 'L12C108AL',
-          SMTB024: 'L12C108AM',
-        },
-      },
-    ],
+    groups: [group('burn'), group('cal')],
   },
 };
 
 export const BOARD_KEYS = Object.keys(BOARDS) as BoardKey[];
 
 export function normalizeBoard(v?: string): BoardKey {
-  return v === 'burncal' ? 'burncal' : 'assembly';
+  return v === 'assembly' || v === 'burncal' ? v : 'all';
 }
 
 // 筛除的产线/工位（用户要求）

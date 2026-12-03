@@ -1,7 +1,7 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 
-/** 看板标识：assembly = 自动装配线 & 焊接，burncal = 烧录 & 标定 */
-export type BoardKey = 'assembly' | 'burncal';
+/** 看板标识：all = 全部工序（首页），assembly = 自动装配线 & 焊接，burncal = 烧录 & 标定 */
+export type BoardKey = 'all' | 'assembly' | 'burncal';
 
 export interface WorkOrderRow {
   no: string;

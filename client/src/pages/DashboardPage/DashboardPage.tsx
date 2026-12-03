@@ -9,10 +9,11 @@ const PATTERN = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket
 const AUTO_SCROLL_SPEED = 36;
 const RESUME_DELAY = 15000;
 
-/** 看板清单：路由与副标题（副标题在数据到达前也要显示，故前端保存一份） */
-export const BOARDS: { key: BoardKey; path: string; subtitle: string }[] = [
-  { key: 'assembly', path: '/smt-hjzp', subtitle: '自动装配线 & 焊接' },
-  { key: 'burncal', path: '/smt-slbd', subtitle: '烧录 & 标定' },
+/** 看板清单：路由与副标题（副标题为空表示该页不显示副标题） */
+export const BOARDS: { key: BoardKey; path: string; nav: string; subtitle: string }[] = [
+  { key: 'all', path: '/', nav: '全部工序', subtitle: '' },
+  { key: 'assembly', path: '/smt-hjzp', nav: '自动装配线 & 焊接', subtitle: '自动装配线 & 焊接' },
+  { key: 'burncal', path: '/smt-slbd', nav: '烧录 & 标定', subtitle: '烧录 & 标定' },
 ];
 
 const COLORS = {
@@ -66,16 +67,31 @@ function StationCard({ s, onClick }: { s: Station; onClick: (e: React.MouseEvent
   );
 }
 
-function Metric({ label, value, color, small }: { label: string; value: string; color?: string; small?: boolean }) {
+function Metric({
+  label,
+  value,
+  color,
+  size,
+}: {
+  label: string;
+  value: string;
+  color?: string;
+  size?: number;
+}) {
   return (
     <div className="yf-metric">
       <div className="yf-metric-label">{label}</div>
-      <div className="yf-metric-value" style={color ? { color } : small ? { fontSize: 22 } : undefined}>{value}</div>
+      <div
+        className="yf-metric-value"
+        style={color || size ? { ...(color ? { color } : {}), ...(size ? { fontSize: size } : {}) } : undefined}
+      >
+        {value}
+      </div>
     </div>
   );
 }
 
-export default function DashboardPage({ board = 'assembly' }: { board?: BoardKey }) {
+export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<Station | null>(null);
@@ -107,10 +123,10 @@ export default function DashboardPage({ board = 'assembly' }: { board?: BoardKey
     return () => clearInterval(timer);
   }, [board]);
 
-  // 浏览器标签页标题：主看板保持「计划完成率看板」，新增看板带工序后缀便于区分多标签
+  // 浏览器标签页标题：首页保持「计划完成率看板」，分工艺看板带后缀便于区分多标签
   useEffect(() => {
-    document.title = board === 'assembly' ? '计划完成率看板' : `计划完成率看板 · ${meta.subtitle}`;
-  }, [board, meta.subtitle]);
+    document.title = meta.subtitle ? `计划完成率看板 · ${meta.subtitle}` : '计划完成率看板';
+  }, [meta.subtitle]);
 
   // 布局判定：内容放得下时贴顶撑满并隐藏第二份；放不下时才进入可滚动模式（两份内容首尾相接）
   useLayoutEffect(() => {
@@ -206,6 +222,8 @@ export default function DashboardPage({ board = 'assembly' }: { board?: BoardKey
   const groups = data?.groups || [];
   // 指标卡数量 = 整体 + 各工序分组 + 计划/完成
   const metricCols = Math.max(1, groups.length + 2);
+  // 5 列以上（首页四工序）收紧字号，避免「计划 / 完成」这类长数字挤压换行
+  const dense = metricCols >= 5;
 
   const groupNodes = data ? (
     <>
@@ -227,15 +245,23 @@ export default function DashboardPage({ board = 'assembly' }: { board?: BoardKey
           <div className="yf-logo"><img src={LOGO} alt="延锋" /></div>
           <div className="yf-title">
             <div className="yf-t1">计划完成率看板</div>
-            <div className="yf-t2">{meta.subtitle}</div>
+            {meta.subtitle && <div className="yf-t2">{meta.subtitle}</div>}
           </div>
           <div className="yf-meta">
             <div className="yf-d">{data ? `${data.dateText} ${data.shift}` : '加载中…'}</div>
             <div className="yf-f">{data ? `获取数据 ${data.fetchTime}` : ''}</div>
           </div>
         </div>
-        <div className="yf-metrics" style={{ gridTemplateColumns: `repeat(${metricCols}, 1fr)` }}>
-          <Metric label="整体完成率" value={data ? `${pct(data.overall.rate)}%` : '—'} color={overallColor} />
+        <div
+          className={`yf-metrics${dense ? ' is-dense' : ''}`}
+          style={{ gridTemplateColumns: `repeat(${metricCols}, 1fr)` }}
+        >
+          <Metric
+            label="整体完成率"
+            value={data ? `${pct(data.overall.rate)}%` : '—'}
+            color={overallColor}
+            size={dense ? 24 : undefined}
+          />
           {data &&
             groups.map((g) => (
               <Metric
@@ -243,9 +269,14 @@ export default function DashboardPage({ board = 'assembly' }: { board?: BoardKey
                 label={`${g.label}完成率`}
                 value={`${pct(g.rate)}%`}
                 color={statusColor(g.status)[1]}
+                size={dense ? 24 : undefined}
               />
             ))}
-          <Metric label="计划 / 完成" value={data ? `${fmt(data.overall.plan)} / ${fmt(data.overall.done)}` : '—'} small />
+          <Metric
+            label="计划 / 完成"
+            value={data ? `${fmt(data.overall.plan)} / ${fmt(data.overall.done)}` : '—'}
+            size={dense ? 17 : 22}
+          />
         </div>
       </div>
 
@@ -317,7 +348,7 @@ export default function DashboardPage({ board = 'assembly' }: { board?: BoardKey
               to={b.path}
               className={`yf-nav-item${b.key === board ? ' is-active' : ''}`}
             >
-              {b.subtitle}
+              {b.nav}
             </Link>
           ))}
         </nav>
