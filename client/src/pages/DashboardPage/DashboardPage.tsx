@@ -1,5 +1,4 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { fetchDashboard, type BoardKey, type DashboardData, type Station } from '@client/src/api/dashboard';
 
 const LOGO = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket_aadlcaurlichq/1883475102139603.png';
@@ -9,11 +8,14 @@ const PATTERN = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket
 const AUTO_SCROLL_SPEED = 36;
 const RESUME_DELAY = 15000;
 
-/** 看板清单：路由与副标题（副标题为空表示该页不显示副标题） */
-export const BOARDS: { key: BoardKey; path: string; nav: string; subtitle: string }[] = [
-  { key: 'all', path: '/', nav: '全部工序', subtitle: '' },
-  { key: 'assembly', path: '/smt-hjzp', nav: '自动装配线 & 焊接', subtitle: '自动装配线 & 焊接' },
-  { key: 'burncal', path: '/smt-slbd', nav: '烧录 & 标定', subtitle: '烧录 & 标定' },
+/**
+ * 看板清单：副标题（为空表示该页不显示副标题）。
+ * 页面之间不做底部导航，切换只走地址：/ = 全部工序、/smt-hjzp、/smt-slbd。
+ */
+const BOARDS: { key: BoardKey; subtitle: string }[] = [
+  { key: 'all', subtitle: '' },
+  { key: 'assembly', subtitle: '自动装配线 & 焊接' },
+  { key: 'burncal', subtitle: '烧录 & 标定' },
 ];
 
 const COLORS = {
@@ -341,17 +343,6 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
 
       <div className="yf-footer">
         <span>EXPERIENCE IN MOTION™</span>
-        <nav className="yf-nav">
-          {BOARDS.map((b) => (
-            <Link
-              key={b.key}
-              to={b.path}
-              className={`yf-nav-item${b.key === board ? ' is-active' : ''}`}
-            >
-              {b.nav}
-            </Link>
-          ))}
-        </nav>
         <span>OPERATION EXCELLENCE</span>
       </div>
     </div>
