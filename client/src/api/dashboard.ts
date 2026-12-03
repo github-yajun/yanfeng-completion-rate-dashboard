@@ -20,6 +20,10 @@ export interface Station {
   plan: number;
   done: number;
   rate: number;
+  /** 可疑品数量（MES suspiciousPartQty 之和） */
+  suspect: number;
+  /** 合格率 = 1 - 可疑品数 / 完成数；完成数为 0 时为 null */
+  passRate: number | null;
   status: 'ok' | 'warn' | 'danger';
   orders: WorkOrderRow[];
   orderTotal: number;
@@ -32,6 +36,8 @@ export interface StationGroup {
   plan: number;
   done: number;
   rate: number;
+  suspect: number;
+  passRate: number | null;
   status: 'ok' | 'warn' | 'danger';
   stations: Station[];
 }
@@ -43,7 +49,14 @@ export interface DashboardData {
   shift: string;
   fetchTime: string;
   base: number;
-  overall: { plan: number; done: number; rate: number; status: string };
+  overall: {
+    plan: number;
+    done: number;
+    rate: number;
+    suspect: number;
+    passRate: number | null;
+    status: string;
+  };
   groups: StationGroup[];
 }
 

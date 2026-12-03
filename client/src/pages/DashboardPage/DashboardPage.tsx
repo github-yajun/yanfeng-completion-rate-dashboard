@@ -36,6 +36,8 @@ function statusColor(status: string): [string, string] {
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 const pct = (r: number) => (r * 100).toFixed(1);
+/** 合格率：null（完成数为 0）显示「—」 */
+const pass = (r: number | null) => (r === null ? '—' : `${pct(r)}%`);
 
 function orderStatusColor(status: string): string {
   if (status === '已完成') return COLORS.ok;
@@ -56,7 +58,10 @@ function StationCard({ s, onClick }: { s: Station; onClick: (e: React.MouseEvent
           </div>
           <div className="yf-desc">{s.desc}</div>
         </div>
-        <div className="yf-card-rate" style={{ color: text }}>{pct(s.rate)}%</div>
+        <div className="yf-card-right">
+          <div className="yf-card-rate" style={{ color: text }}>{pct(s.rate)}%</div>
+          <div className="yf-card-pass">合格率 {pass(s.passRate)}</div>
+        </div>
       </div>
       <div className="yf-track-bar">
         <div className="yf-fill" style={{ width: `${Math.min(100, Math.max(0, s.rate * 100))}%`, background: bar }} />
@@ -74,11 +79,13 @@ function Metric({
   value,
   color,
   size,
+  sub,
 }: {
   label: string;
   value: string;
   color?: string;
   size?: number;
+  sub?: string;
 }) {
   return (
     <div className="yf-metric">
@@ -89,6 +96,7 @@ function Metric({
       >
         {value}
       </div>
+      {sub && <div className="yf-metric-sub">{sub}</div>}
     </div>
   );
 }
@@ -263,6 +271,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
             value={data ? `${pct(data.overall.rate)}%` : '—'}
             color={overallColor}
             size={dense ? 24 : undefined}
+            sub={data ? `合格率 ${pass(data.overall.passRate)}` : undefined}
           />
           {data &&
             groups.map((g) => (
@@ -272,6 +281,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
                 value={`${pct(g.rate)}%`}
                 color={statusColor(g.status)[1]}
                 size={dense ? 24 : undefined}
+                sub={`合格率 ${pass(g.passRate)}`}
               />
             ))}
           <Metric
@@ -304,7 +314,10 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
           <div className="yf-detail" onClick={(e) => e.stopPropagation()}>
             <div className="yf-detail-head">
               <div className="yf-detail-title">{detail.station} · {detail.line} · {detail.desc}</div>
-              <div className="yf-detail-summary">工单 {fmt(detail.plan)}　完成 {fmt(detail.done)}　完成率 {pct(detail.rate)}%</div>
+              <div className="yf-detail-summary">
+                工单 {fmt(detail.plan)}　完成 {fmt(detail.done)}　完成率 {pct(detail.rate)}%
+                　可疑品 {fmt(detail.suspect)}　合格率 {pass(detail.passRate)}
+              </div>
             </div>
             <table className="yf-detail-table">
               <thead>

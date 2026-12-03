@@ -152,12 +152,26 @@ interface StationAgg {
   plan: number;
   done: number;
   rate: number;
+  /** 可疑品数量（MES suspiciousPartQty 之和） */
+  suspect: number;
+  /** 合格率 = 1 - 可疑品数 / 完成数；完成数为 0 时为 null（无可判定的产出） */
+  passRate: number | null;
   status: 'ok' | 'warn' | 'danger';
   orders: WorkOrderRow[];
   orderTotal: number;
 }
 
 type HealthStatus = 'ok' | 'warn' | 'danger';
+
+/**
+ * 合格率 = 1 - 可疑品数 / 完成数。
+ * 完成数为 0 时无可判定产出，返回 null（前端显示「—」）；
+ * 可疑品数异常大于完成数时下限收敛到 0，避免出现负合格率。
+ */
+function passRateOf(suspect: number, done: number): number | null {
+  if (done <= 0) return null;
+  return Math.max(0, Math.min(1, 1 - suspect / done));
+}
 
 /** 健康度：实时完成率 ÷ 基准完成率，<83% 红 / 83–90% 黄 / >90% 绿 */
 function healthStatus(rate: number, base: number): HealthStatus {
@@ -372,9 +386,11 @@ export class MesService {
 
     let plan = 0;
     let done = 0;
+    let suspect = 0;
     for (const r of rows) {
       plan += Number(r.qty || 0);
       done += Number(r.completeQty || 0);
+      suspect += Number(r.suspiciousPartQty || 0);
     }
     if (plan <= 0) return null;
 
@@ -399,6 +415,8 @@ export class MesService {
       plan,
       done,
       rate,
+      suspect,
+      passRate: passRateOf(suspect, done),
       status: healthStatus(rate, win.base),
       orders,
       orderTotal: rows.length,
@@ -455,6 +473,7 @@ export class MesService {
     const sum = (arr: StationAgg[]) => ({
       plan: arr.reduce((s, x) => s + x.plan, 0),
       done: arr.reduce((s, x) => s + x.done, 0),
+      suspect: arr.reduce((s, x) => s + x.suspect, 0),
     });
     const rateOf = (o: { plan: number; done: number }) => (o.plan > 0 ? o.done / o.plan : 0);
 
@@ -472,6 +491,9 @@ export class MesService {
           plan: s.plan,
           done: s.done,
           rate,
+          // 合格率按完成数加权（可疑品合计 ÷ 完成合计），不是各工位合格率的平均数
+          suspect: s.suspect,
+          passRate: passRateOf(s.suspect, s.done),
           status: healthStatus(rate, win.base),
           stations,
         };
@@ -495,7 +517,14 @@ export class MesService {
       shift: win.night ? '晚班' : '早班',
       fetchTime,
       base: win.base,
-      overall: { plan: all.plan, done: all.done, rate: overallRate, status: healthStatus(overallRate, win.base) },
+      overall: {
+        plan: all.plan,
+        done: all.done,
+        rate: overallRate,
+        suspect: all.suspect,
+        passRate: passRateOf(all.suspect, all.done),
+        status: healthStatus(overallRate, win.base),
+      },
       groups,
     };
   }
