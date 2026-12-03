@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { fetchDashboard, type DashboardData, type Station } from '@client/src/api/dashboard';
+import { Link } from 'react-router-dom';
+import { fetchDashboard, type BoardKey, type DashboardData, type Station } from '@client/src/api/dashboard';
 
 const LOGO = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket_aadlcaurlichq/1883475102139603.png';
 const PATTERN = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket_aadlcaurlichq/1883475113946132.png';
@@ -7,6 +8,12 @@ const PATTERN = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket
 // 自动滚动速度 36px/s；用户手动滚动停止 15 秒后恢复自动滚动
 const AUTO_SCROLL_SPEED = 36;
 const RESUME_DELAY = 15000;
+
+/** 看板清单：路由与副标题（副标题在数据到达前也要显示，故前端保存一份） */
+export const BOARDS: { key: BoardKey; path: string; subtitle: string }[] = [
+  { key: 'assembly', path: '/', subtitle: '自动装配线 & 焊接' },
+  { key: 'burncal', path: '/burn-cal', subtitle: '烧录 & 标定' },
+];
 
 const COLORS = {
   ok: '#009A44',
@@ -68,7 +75,7 @@ function Metric({ label, value, color, small }: { label: string; value: string; 
   );
 }
 
-export default function DashboardPage() {
+export default function DashboardPage({ board = 'assembly' }: { board?: BoardKey }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<Station | null>(null);
@@ -79,9 +86,11 @@ export default function DashboardPage() {
   const scrollPausedRef = useRef(false);
   const resumeTimerRef = useRef(0);
 
+  const meta = BOARDS.find((b) => b.key === board) || BOARDS[0];
+
   const load = async () => {
     try {
-      const d = await fetchDashboard();
+      const d = await fetchDashboard(board);
       setData(d);
       setError('');
     } catch (e: any) {
@@ -90,10 +99,18 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
+    // 切换看板时先清空，避免上一块看板的数据残留
+    setData(null);
+    setDetail(null);
     load();
     const timer = setInterval(load, 60000); // 每 60 秒刷新
     return () => clearInterval(timer);
-  }, []);
+  }, [board]);
+
+  // 浏览器标签页标题：主看板保持「计划完成率看板」，新增看板带工序后缀便于区分多标签
+  useEffect(() => {
+    document.title = board === 'assembly' ? '计划完成率看板' : `计划完成率看板 · ${meta.subtitle}`;
+  }, [board, meta.subtitle]);
 
   // 布局判定：内容放得下时贴顶撑满并隐藏第二份；放不下时才进入可滚动模式（两份内容首尾相接）
   useLayoutEffect(() => {
@@ -134,7 +151,7 @@ export default function DashboardPage() {
       ro.disconnect();
       window.removeEventListener('resize', adjust);
     };
-  }, [data]);
+  }, [data, board]);
 
   // 自动循环滚动：直接驱动原生 scrollTop，用户手动滑动天然优先
   useEffect(() => {
@@ -186,27 +203,20 @@ export default function DashboardPage() {
   };
 
   const overallColor = data ? statusColor(data.overall.status)[1] : undefined;
-  const autoStatus = data && data.base > 0 ? (data.auto.rate / data.base < 0.83 ? 'danger' : data.auto.rate / data.base <= 0.9 ? 'warn' : 'ok') : 'ok';
-  const weldStatus = data && data.base > 0 ? (data.weld.rate / data.base < 0.83 ? 'danger' : data.weld.rate / data.base <= 0.9 ? 'warn' : 'ok') : 'ok';
+  const groups = data?.groups || [];
+  // 指标卡数量 = 整体 + 各工序分组 + 计划/完成
+  const metricCols = Math.max(1, groups.length + 2);
 
-  const groups = data ? (
+  const groupNodes = data ? (
     <>
-      {data.autoStations.length > 0 && (
-        <div className="yf-group">
-          <div className="yf-group-title">自动装配线</div>
+      {groups.map((g) => (
+        <div className="yf-group" key={g.key}>
+          <div className="yf-group-title">{g.label}</div>
           <div className="yf-grid">
-            {data.autoStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
+            {g.stations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
           </div>
         </div>
-      )}
-      {data.weldStations.length > 0 && (
-        <div className="yf-group">
-          <div className="yf-group-title">焊接</div>
-          <div className="yf-grid">
-            {data.weldStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
-          </div>
-        </div>
-      )}
+      ))}
     </>
   ) : null;
 
@@ -217,17 +227,24 @@ export default function DashboardPage() {
           <div className="yf-logo"><img src={LOGO} alt="延锋" /></div>
           <div className="yf-title">
             <div className="yf-t1">计划完成率看板</div>
-            <div className="yf-t2">自动装配线 &amp; 焊接</div>
+            <div className="yf-t2">{meta.subtitle}</div>
           </div>
           <div className="yf-meta">
             <div className="yf-d">{data ? `${data.dateText} ${data.shift}` : '加载中…'}</div>
             <div className="yf-f">{data ? `获取数据 ${data.fetchTime}` : ''}</div>
           </div>
         </div>
-        <div className="yf-metrics">
+        <div className="yf-metrics" style={{ gridTemplateColumns: `repeat(${metricCols}, 1fr)` }}>
           <Metric label="整体完成率" value={data ? `${pct(data.overall.rate)}%` : '—'} color={overallColor} />
-          <Metric label="自动装配线完成率" value={data ? `${pct(data.auto.rate)}%` : '—'} color={data ? statusColor(autoStatus)[1] : undefined} />
-          <Metric label="焊接完成率" value={data ? `${pct(data.weld.rate)}%` : '—'} color={data ? statusColor(weldStatus)[1] : undefined} />
+          {data &&
+            groups.map((g) => (
+              <Metric
+                key={g.key}
+                label={`${g.label}完成率`}
+                value={`${pct(g.rate)}%`}
+                color={statusColor(g.status)[1]}
+              />
+            ))}
           <Metric label="计划 / 完成" value={data ? `${fmt(data.overall.plan)} / ${fmt(data.overall.done)}` : '—'} small />
         </div>
       </div>
@@ -238,12 +255,13 @@ export default function DashboardPage() {
           <div className="yf-content" ref={contentRef}>
             {error && <div className="yf-error">MES 数据获取失败：{error}（60 秒后自动重试）</div>}
             {!data && !error && <div className="yf-error">正在从 MES 获取当班工单数据…</div>}
-            {groups}
+            {data && groups.length === 0 && <div className="yf-error">当班暂无计入的工单</div>}
+            {groupNodes}
           </div>
           {/* 仅溢出滚动时渲染第二份内容，完整显示时不存在克隆节点 */}
           {overflowing && (
             <div className="yf-content yf-clone" aria-hidden="true">
-              {groups}
+              {groupNodes}
             </div>
           )}
         </div>
@@ -292,6 +310,17 @@ export default function DashboardPage() {
 
       <div className="yf-footer">
         <span>EXPERIENCE IN MOTION™</span>
+        <nav className="yf-nav">
+          {BOARDS.map((b) => (
+            <Link
+              key={b.key}
+              to={b.path}
+              className={`yf-nav-item${b.key === board ? ' is-active' : ''}`}
+            >
+              {b.subtitle}
+            </Link>
+          ))}
+        </nav>
         <span>OPERATION EXCELLENCE</span>
       </div>
     </div>

@@ -15,21 +15,105 @@ const MES_BASE = 'https://1.94.190.109:86';
 // 关键：MES 服务端对缺失 User-Agent 的请求返回「系统异常」，必须显式携带
 const MES_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0';
 
-// 工位 -> 产线代码映射（自动装配线 FCTZDFB* + 焊接 SGHJ / SMTHJ）
-const STATION_LINES: Record<string, { line: string; craft: 'auto' | 'weld' }> = {
-  // 自动装配线工序
-  FCTZDFB3: { line: 'L13C108A', craft: 'auto' },
-  FCTZDFB4: { line: 'L13C108B', craft: 'auto' },
-  FCTZDFB6: { line: 'L13C108C', craft: 'auto' },
-  FCTZDFB7: { line: 'L13C108D', craft: 'auto' },
-  FCTZDFB8: { line: 'L13C108E', craft: 'auto' },
-  FCTZDFB9: { line: 'L13C108F', craft: 'auto' },
-  // 焊接工序
-  SGHJ001: { line: 'L17C108HJA', craft: 'weld' },
-  SMTHJ007: { line: 'L09C108F', craft: 'weld' },
-  'SMTHJ-010': { line: 'L09C108V', craft: 'weld' },
-  'SMTHJ-008': { line: 'L09C108S', craft: 'weld' },
+/** 工序标识（同时作为前端分组的 key） */
+type Craft = 'auto' | 'weld' | 'burn' | 'cal';
+
+/** 看板标识：assembly = 自动装配线 & 焊接，burncal = 烧录 & 标定 */
+export type BoardKey = 'assembly' | 'burncal';
+
+interface GroupDef {
+  key: Craft;
+  label: string;
+  /** 工位代码 -> 产线代码 */
+  stations: Record<string, string>;
+}
+
+/**
+ * 看板注册表：每个看板 = 副标题 + 若干工序分组 + 各组的工位/产线映射。
+ * 新增一块看板只需在此加一项，前后端无需改结构。
+ */
+const BOARDS: Record<BoardKey, { subtitle: string; groups: GroupDef[] }> = {
+  assembly: {
+    subtitle: '自动装配线 & 焊接',
+    groups: [
+      {
+        key: 'auto',
+        label: '自动装配线',
+        stations: {
+          FCTZDFB3: 'L13C108A',
+          FCTZDFB4: 'L13C108B',
+          FCTZDFB6: 'L13C108C',
+          FCTZDFB7: 'L13C108D',
+          FCTZDFB8: 'L13C108E',
+          FCTZDFB9: 'L13C108F',
+        },
+      },
+      {
+        key: 'weld',
+        label: '焊接',
+        stations: {
+          SGHJ001: 'L17C108HJA',
+          SMTHJ007: 'L09C108F',
+          'SMTHJ-010': 'L09C108V',
+          'SMTHJ-008': 'L09C108S',
+        },
+      },
+    ],
+  },
+  burncal: {
+    subtitle: '烧录 & 标定',
+    groups: [
+      {
+        key: 'burn',
+        label: '烧录',
+        stations: {
+          SMTS001: 'L11C108A',
+          SMTS002: 'L11C108B',
+          SMTS003: 'L11C108C',
+          SMTS004: 'L11C108D',
+          SMTS005: 'L11C108E',
+          SMTS006: 'L11C108H',
+        },
+      },
+      {
+        key: 'cal',
+        label: '标定',
+        stations: {
+          SMTB001: 'L12C108A',
+          SMTB002: 'L12C108B',
+          SMTB003: 'L12C108C',
+          SMTB004: 'L12C108D',
+          SMTB005: 'L12C108E',
+          SMTB006: 'L12C108F',
+          SMTB007: 'L12C108G',
+          SMTB008: 'L12C108H',
+          SMTB009: 'L12C108I',
+          SMTB010: 'L12C108J',
+          SMTB011: 'L12C108K',
+          SMTB012: 'L12C108L',
+          SMTB013: 'L12C108M',
+          SMTB014: 'L12C108S',
+          SMTB015: 'L12C108O',
+          SMTB016: 'L12C108P',
+          SMTB017: 'L12C108W',
+          SMTB018: 'L12C108X',
+          SMTB019: 'L12C108Y',
+          SMTB020: 'L12C108Z',
+          SMTB021: 'L12C108AJ',
+          SMTB022: 'L12C108AK',
+          SMTB023: 'L12C108AL',
+          SMTB024: 'L12C108AM',
+        },
+      },
+    ],
+  },
 };
+
+export const BOARD_KEYS = Object.keys(BOARDS) as BoardKey[];
+
+export function normalizeBoard(v?: string): BoardKey {
+  return v === 'burncal' ? 'burncal' : 'assembly';
+}
 
 // 筛除的产线/工位（用户要求）
 const EXCLUDE_LINES = new Set(['L12C108AA']);
@@ -48,6 +132,9 @@ const DAY_REST = [[0, 10], [120, 130], [240, 270], [390, 400], [510, 520], [630,
 const NIGHT_REST = [[0, 10], [120, 130], [240, 270], [390, 400], [510, 520], [630, 640], [710, 720]];
 const NET_WORK_MIN = 630;
 
+// 结果缓存 TTL：多屏/多标签同时观看时只打一次 MES（前端 60 秒轮询，25 秒缓存足够新鲜）
+const CACHE_MS = 25000;
+
 interface WorkOrderRow {
   no: string;
   part: string;
@@ -60,7 +147,7 @@ interface WorkOrderRow {
 interface StationAgg {
   station: string;
   line: string;
-  craft: 'auto' | 'weld';
+  craft: Craft;
   desc: string;
   plan: number;
   done: number;
@@ -70,6 +157,14 @@ interface StationAgg {
   orderTotal: number;
 }
 
+type HealthStatus = 'ok' | 'warn' | 'danger';
+
+/** 健康度：实时完成率 ÷ 基准完成率，<83% 红 / 83–90% 黄 / >90% 绿 */
+function healthStatus(rate: number, base: number): HealthStatus {
+  const h = base > 0 ? rate / base : 1;
+  return h < 0.83 ? 'danger' : h <= 0.9 ? 'warn' : 'ok';
+}
+
 @Injectable()
 export class MesService {
   private readonly logger = new Logger(MesService.name);
@@ -77,6 +172,8 @@ export class MesService {
   private tokenExpireAt = 0;
   private loginPromise: Promise<string> | null = null; // 登录去重：并发只发一次
   private lineNameCache = new Map<string, string>();
+  private boardCache = new Map<BoardKey, { at: number; data: any }>();
+  private boardInflight = new Map<BoardKey, Promise<any>>();
 
   private get loginName() {
     return process.env.YF_LOGIN_NAME || '';
@@ -239,7 +336,7 @@ export class MesService {
   private async queryStation(
     station: string,
     line: string,
-    craft: 'auto' | 'weld',
+    craft: Craft,
     win: { start: string; end: string; base: number },
   ): Promise<StationAgg | null> {
     const data = await this.mesGet('/mes/ext/mesWorkOrder/query', {
@@ -282,8 +379,6 @@ export class MesService {
     if (plan <= 0) return null;
 
     const rate = done / plan;
-    const h = win.base > 0 ? rate / win.base : 1;
-    const status = h < 0.83 ? 'danger' : h <= 0.9 ? 'warn' : 'ok';
     const desc = await this.lineName(line);
 
     // 工单明细：与汇总同口径（同一批过滤后的行），最多回传 20 条
@@ -296,48 +391,96 @@ export class MesService {
       status: STATUS_TEXT[r.workOrderStatus] || String(r.workOrderStatus ?? ''),
     }));
 
-    return { station, line, craft, desc, plan, done, rate, status, orders, orderTotal: rows.length };
+    return {
+      station,
+      line,
+      craft,
+      desc,
+      plan,
+      done,
+      rate,
+      status: healthStatus(rate, win.base),
+      orders,
+      orderTotal: rows.length,
+    };
   }
 
-  /** 看板完整数据 */
-  async getDashboard(): Promise<any> {
+  /** 看板完整数据（带 25 秒缓存与并发去重） */
+  async getDashboard(board: BoardKey): Promise<any> {
+    const cached = this.boardCache.get(board);
+    if (cached && Date.now() - cached.at < CACHE_MS) return cached.data;
+
+    const inflight = this.boardInflight.get(board);
+    if (inflight) return inflight;
+
+    const task = this.buildDashboard(board)
+      .then((data) => {
+        this.boardCache.set(board, { at: Date.now(), data });
+        return data;
+      })
+      .finally(() => this.boardInflight.delete(board));
+
+    this.boardInflight.set(board, task);
+    return task;
+  }
+
+  private async buildDashboard(board: BoardKey): Promise<any> {
+    const def = BOARDS[board];
     const win = this.shiftWindow(new Date());
-    const stations = Object.entries(STATION_LINES).filter(
-      ([st, v]) => !EXCLUDE_STATIONS.has(st) && !EXCLUDE_LINES.has(v.line),
+
+    // 拍平成待查询工位列表，按批次并发（每批 6 个），避免 MES 服务端限流
+    const targets = def.groups.flatMap((g) =>
+      Object.entries(g.stations)
+        .filter(([st, line]) => !EXCLUDE_STATIONS.has(st) && !EXCLUDE_LINES.has(line))
+        .map(([st, line]) => ({ group: g.key, station: st, line })),
     );
 
-    // 分批并发（每批 6 个），避免 MES 服务端限流
-    const results: (StationAgg | null)[] = [];
+    const agg = new Map<string, StationAgg>();
     const BATCH = 6;
-    for (let i = 0; i < stations.length; i += BATCH) {
-      const batch = stations.slice(i, i + BATCH);
-      const batchResults = await Promise.all(
-        batch.map(([st, v]) =>
-          this.queryStation(st, v.line, v.craft, win).catch((e: any) => {
-            this.logger.warn(`工位 ${st} 查询失败: ${e.message}`);
+    for (let i = 0; i < targets.length; i += BATCH) {
+      const batch = targets.slice(i, i + BATCH);
+      const rows = await Promise.all(
+        batch.map((t) =>
+          this.queryStation(t.station, t.line, t.group as Craft, win).catch((e: any) => {
+            this.logger.warn(`工位 ${t.station} 查询失败: ${e.message}`);
             return null;
           }),
         ),
       );
-      results.push(...batchResults);
+      rows.forEach((r, idx) => {
+        if (r) agg.set(batch[idx].station, r);
+      });
     }
-    const list = results.filter(Boolean) as StationAgg[];
-
-    const sortRate = (a: StationAgg, b: StationAgg) => a.rate - b.rate;
-    const auto = list.filter((x) => x.craft === 'auto').sort(sortRate);
-    const weld = list.filter((x) => x.craft === 'weld').sort(sortRate);
 
     const sum = (arr: StationAgg[]) => ({
       plan: arr.reduce((s, x) => s + x.plan, 0),
       done: arr.reduce((s, x) => s + x.done, 0),
     });
-    const a = sum(auto);
-    const w = sum(weld);
-    const all = sum(list);
-    const rate = (o: { plan: number; done: number }) => (o.plan > 0 ? o.done / o.plan : 0);
+    const rateOf = (o: { plan: number; done: number }) => (o.plan > 0 ? o.done / o.plan : 0);
 
-    const h = win.base > 0 ? rate(all) / win.base : 1;
-    const overallStatus = h < 0.83 ? 'danger' : h <= 0.9 ? 'warn' : 'ok';
+    const groups = def.groups
+      .map((g) => {
+        const stations = Object.keys(g.stations)
+          .map((st) => agg.get(st))
+          .filter(Boolean)
+          .sort((a, b) => (a as StationAgg).rate - (b as StationAgg).rate) as StationAgg[];
+        const s = sum(stations);
+        const rate = rateOf(s);
+        return {
+          key: g.key,
+          label: g.label,
+          plan: s.plan,
+          done: s.done,
+          rate,
+          status: healthStatus(rate, win.base),
+          stations,
+        };
+      })
+      .filter((g) => g.stations.length > 0); // 无工单的分组整组不渲染（避免只剩标题）
+
+    const allStations = [...agg.values()];
+    const all = sum(allStations);
+    const overallRate = rateOf(all);
 
     // 北京时间展示
     const bj = new Date(Date.now() + 8 * 60 * 60 * 1000);
@@ -346,15 +489,14 @@ export class MesService {
     const fetchTime = `${pad(bj.getUTCHours())}:${pad(bj.getUTCMinutes())}:${pad(bj.getUTCSeconds())}`;
 
     return {
+      board,
+      subtitle: def.subtitle,
       dateText,
       shift: win.night ? '晚班' : '早班',
       fetchTime,
       base: win.base,
-      overall: { plan: all.plan, done: all.done, rate: rate(all), status: overallStatus },
-      auto: { plan: a.plan, done: a.done, rate: rate(a) },
-      weld: { plan: w.plan, done: w.done, rate: rate(w) },
-      autoStations: auto,
-      weldStations: weld,
+      overall: { plan: all.plan, done: all.done, rate: overallRate, status: healthStatus(overallRate, win.base) },
+      groups,
     };
   }
 }

@@ -84,6 +84,11 @@
 .yf-detail-table td.empty { text-align: center; color: var(--muted); padding: 18px 8px; }
 .yf-detail-note { font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 8px; }
 .yf-footer { flex: 0 0 auto; background: var(--blue); color: #FFFFFF; border-radius: 8px; padding: 13px 20px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; position: relative; z-index: 1; }
+/* 看板切换：页脚内的分段开关，当前看板白色实心 */
+.yf-nav { display: flex; gap: 8px; }
+.yf-nav-item { color: rgba(255, 255, 255, .72); text-decoration: none; font-size: 12px; line-height: 1; padding: 6px 12px; border: 1px solid rgba(255, 255, 255, .45); border-radius: 999px; transition: background .15s ease, color .15s ease, border-color .15s ease; }
+.yf-nav-item:hover { border-color: #FFFFFF; color: #FFFFFF; }
+.yf-nav-item.is-active { background: #FFFFFF; color: var(--blue); border-color: #FFFFFF; font-weight: 500; }
 @media (max-width: 720px) {
   .yf-header { grid-template-columns: auto 1fr; }
   .yf-meta { grid-column: 1 / -1; text-align: left; }

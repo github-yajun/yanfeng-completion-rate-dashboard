@@ -1,5 +1,8 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 
+/** 看板标识：assembly = 自动装配线 & 焊接，burncal = 烧录 & 标定 */
+export type BoardKey = 'assembly' | 'burncal';
+
 export interface WorkOrderRow {
   no: string;
   part: string;
@@ -12,7 +15,7 @@ export interface WorkOrderRow {
 export interface Station {
   station: string;
   line: string;
-  craft: 'auto' | 'weld';
+  craft: 'auto' | 'weld' | 'burn' | 'cal';
   desc: string;
   plan: number;
   done: number;
@@ -22,23 +25,34 @@ export interface Station {
   orderTotal: number;
 }
 
+/** 工序分组：烧录 / 标定 / 自动装配线 / 焊接 —— 由后端按看板配置下发 */
+export interface StationGroup {
+  key: string;
+  label: string;
+  plan: number;
+  done: number;
+  rate: number;
+  status: 'ok' | 'warn' | 'danger';
+  stations: Station[];
+}
+
 export interface DashboardData {
+  board: BoardKey;
+  subtitle: string;
   dateText: string;
   shift: string;
   fetchTime: string;
   base: number;
   overall: { plan: number; done: number; rate: number; status: string };
-  auto: { plan: number; done: number; rate: number };
-  weld: { plan: number; done: number; rate: number };
-  autoStations: Station[];
-  weldStations: Station[];
+  groups: StationGroup[];
 }
 
 /** 拉取看板实时数据（后端每 60 秒从 MES 抓取并汇总） */
-export async function fetchDashboard(): Promise<DashboardData> {
+export async function fetchDashboard(board: BoardKey): Promise<DashboardData> {
   const response = await axiosForBackend({
     url: '/api/dashboard/completion',
     method: 'GET',
+    params: { board },
   });
   return response.data as DashboardData;
 }
