@@ -13,13 +13,25 @@
   max-width: 1440px;
   margin: 0 auto;
   box-sizing: border-box;
-  background-image: url('/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket_aadlcaurlichq/1883475113946132.png');
-  background-repeat: no-repeat;
-  background-position: center -60px;
-  background-size: 1600px auto;
   font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
   color: var(--text);
   overflow: hidden;
+}
+/*
+ * 品牌纹样（Brand pattern_blue）：铺满整个视口，置于所有内容之下。
+ * 不能挂在 .yf-page 上——该容器 max-width:1440 且内部全是白底卡片，
+ * 纹样会被裁进内容列并整片遮住，页面上等于看不到背景。
+ */
+.yf-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: #FFFFFF;
+  background-image: url('/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket_aadlcaurlichq/1883475113946132.png');
+  background-repeat: no-repeat;
+  background-position: center top;
+  background-size: cover;
 }
 .yf-page * { box-sizing: border-box; }
 .yf-top { flex: 0 0 auto; position: relative; z-index: 1; }

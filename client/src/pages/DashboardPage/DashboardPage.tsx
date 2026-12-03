@@ -296,6 +296,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
 
   return (
     <div className="yf-page" onClick={() => setDetail(null)}>
+      <div className="yf-bg" aria-hidden="true" />
       <div className="yf-top">
         <div className="yf-header">
           <div className="yf-logo"><img src={LOGO} alt="延锋" /></div>

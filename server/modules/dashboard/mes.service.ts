@@ -269,10 +269,21 @@ const group = (key: Craft): GroupDef => ({ key, label: CRAFT_LABELS[key], statio
  * 新增一块看板只需在此加一项，前后端无需改结构。
  */
 const BOARDS: Record<BoardKey, { subtitle: string; groups: GroupDef[] }> = {
-  // 首页：四道工序全看，不显示副标题
+  // 首页：全部 10 道工序（烧录 → 标定 → 焊接 → 自动装配线 → 装配车间 6 组），不显示副标题
   all: {
     subtitle: '',
-    groups: [group('burn'), group('cal'), group('weld'), group('auto')],
+    groups: [
+      group('burn'),
+      group('cal'),
+      group('weld'),
+      group('auto'),
+      group('hj'),
+      group('hzj'),
+      group('dhlh'),
+      group('qt'),
+      group('xxcs'),
+      group('zp'),
+    ],
   },
   assembly: {
     subtitle: '自动装配线 & 焊接',
@@ -643,8 +654,8 @@ export class MesService {
     );
 
     const agg = new Map<string, StationAgg>();
-    // 每批 8 个：144 个工位约 6~8 秒跑完，再大容易触发 MES 侧限流
-    const BATCH = 8;
+    // 每批 12 个：首页全量 184 个工位约 12~14 秒跑完，再大容易触发 MES 侧限流
+    const BATCH = 12;
     for (let i = 0; i < targets.length; i += BATCH) {
       const batch = targets.slice(i, i + BATCH);
       const rows = await Promise.all(
