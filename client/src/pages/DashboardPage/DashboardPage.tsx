@@ -186,24 +186,24 @@ export default function DashboardPage() {
   };
 
   const overallColor = data ? statusColor(data.overall.status)[1] : undefined;
-  const burnStatus = data && data.base > 0 ? (data.burn.rate / data.base < 0.83 ? 'danger' : data.burn.rate / data.base <= 0.9 ? 'warn' : 'ok') : 'ok';
-  const calStatus = data && data.base > 0 ? (data.cal.rate / data.base < 0.83 ? 'danger' : data.cal.rate / data.base <= 0.9 ? 'warn' : 'ok') : 'ok';
+  const autoStatus = data && data.base > 0 ? (data.auto.rate / data.base < 0.83 ? 'danger' : data.auto.rate / data.base <= 0.9 ? 'warn' : 'ok') : 'ok';
+  const weldStatus = data && data.base > 0 ? (data.weld.rate / data.base < 0.83 ? 'danger' : data.weld.rate / data.base <= 0.9 ? 'warn' : 'ok') : 'ok';
 
   const groups = data ? (
     <>
-      {data.burnStations.length > 0 && (
+      {data.autoStations.length > 0 && (
         <div className="yf-group">
-          <div className="yf-group-title">烧录</div>
+          <div className="yf-group-title">自动装配线</div>
           <div className="yf-grid">
-            {data.burnStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
+            {data.autoStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
           </div>
         </div>
       )}
-      {data.calStations.length > 0 && (
+      {data.weldStations.length > 0 && (
         <div className="yf-group">
-          <div className="yf-group-title">标定</div>
+          <div className="yf-group-title">焊接</div>
           <div className="yf-grid">
-            {data.calStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
+            {data.weldStations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
           </div>
         </div>
       )}
@@ -217,7 +217,7 @@ export default function DashboardPage() {
           <div className="yf-logo"><img src={LOGO} alt="延锋" /></div>
           <div className="yf-title">
             <div className="yf-t1">计划完成率看板</div>
-            <div className="yf-t2">烧录 &amp; 标定</div>
+            <div className="yf-t2">自动装配线 &amp; 焊接</div>
           </div>
           <div className="yf-meta">
             <div className="yf-d">{data ? `${data.dateText} ${data.shift}` : '加载中…'}</div>
@@ -226,8 +226,8 @@ export default function DashboardPage() {
         </div>
         <div className="yf-metrics">
           <Metric label="整体完成率" value={data ? `${pct(data.overall.rate)}%` : '—'} color={overallColor} />
-          <Metric label="烧录完成率" value={data ? `${pct(data.burn.rate)}%` : '—'} color={data ? statusColor(burnStatus)[1] : undefined} />
-          <Metric label="标定完成率" value={data ? `${pct(data.cal.rate)}%` : '—'} color={data ? statusColor(calStatus)[1] : undefined} />
+          <Metric label="自动装配线完成率" value={data ? `${pct(data.auto.rate)}%` : '—'} color={data ? statusColor(autoStatus)[1] : undefined} />
+          <Metric label="焊接完成率" value={data ? `${pct(data.weld.rate)}%` : '—'} color={data ? statusColor(weldStatus)[1] : undefined} />
           <Metric label="计划 / 完成" value={data ? `${fmt(data.overall.plan)} / ${fmt(data.overall.done)}` : '—'} small />
         </div>
       </div>
