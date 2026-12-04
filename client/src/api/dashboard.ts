@@ -56,6 +56,21 @@ export interface StationGroup {
   stations: Station[];
 }
 
+/**
+ * 车间级汇总：把若干工序分组合并成一个「车间」口径。
+ * 计划/完成/可疑品分别求和后再算比率（按完成数加权），不是各工序完成率的算术平均。
+ */
+export interface Section {
+  key: string;
+  label: string;
+  plan: number;
+  done: number;
+  rate: number;
+  suspect: number;
+  passRate: number | null;
+  status: 'ok' | 'warn' | 'danger';
+}
+
 export interface DashboardData {
   board: BoardKey;
   subtitle: string;
@@ -72,6 +87,8 @@ export interface DashboardData {
     status: string;
   };
   groups: StationGroup[];
+  /** 车间级汇总卡（仅首页下发，其余看板为空数组） */
+  sections: Section[];
 }
 
 /** 拉取看板实时数据（后端每 60 秒从 MES 抓取并汇总） */

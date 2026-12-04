@@ -337,6 +337,30 @@ const BOARDS: Record<BoardKey, { subtitle: string; groups: GroupDef[] }> = {
   },
 };
 
+/**
+ * 车间级汇总：把若干工序分组合并成一个「车间」口径的指标卡。
+ * 口径与工序分组一致——计划/完成/可疑品分别求和后再算比率（按完成数加权），
+ * 不是各工序完成率的算术平均。目前只有首页需要车间卡片。
+ */
+interface SectionDef {
+  key: string;
+  label: string;
+  groups: Craft[];
+}
+
+const SECTIONS: Record<BoardKey, SectionDef[]> = {
+  all: [
+    { key: 'zpcj', label: '装配车间', groups: ['hj', 'hzj', 'dhlh', 'qt', 'xxcs', 'zp'] },
+    { key: 'zscj', label: '注塑车间', groups: ['zs1', 'zs2'] },
+    { key: 'assembly', label: 'SMT装配车间', groups: ['auto', 'weld'] },
+    { key: 'burncal', label: '烧录&标定车间', groups: ['burn', 'cal'] },
+  ],
+  assembly: [],
+  burncal: [],
+  zpcj: [],
+  zscj: [],
+};
+
 export const BOARD_KEYS = Object.keys(BOARDS) as BoardKey[];
 
 export function normalizeBoard(v?: string): BoardKey {
@@ -745,6 +769,25 @@ export class MesService {
     const all = sum(allStations);
     const overallRate = rateOf(all);
 
+    // 车间汇总：只统计当班有数据的工序分组，全空的车间卡片不渲染
+    const sections = (SECTIONS[board] || [])
+      .map((sec) => {
+        const picked = groups.filter((g) => sec.groups.includes(g.key as Craft));
+        const t = sum(picked as unknown as StationAgg[]);
+        const rate = rateOf(t);
+        return {
+          key: sec.key,
+          label: sec.label,
+          plan: t.plan,
+          done: t.done,
+          rate,
+          suspect: t.suspect,
+          passRate: passRateOf(t.suspect, t.done),
+          status: healthStatus(rate, win.base),
+        };
+      })
+      .filter((sec) => sec.plan > 0 || sec.done > 0);
+
     // 北京时间展示
     const bj = new Date(Date.now() + 8 * 60 * 60 * 1000);
     const pad = (n: number) => String(n).padStart(2, '0');
@@ -767,6 +810,7 @@ export class MesService {
         status: healthStatus(overallRate, win.base),
       },
       groups,
+      sections,
     };
   }
 }
