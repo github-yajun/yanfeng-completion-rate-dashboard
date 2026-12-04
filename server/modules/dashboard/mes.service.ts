@@ -27,10 +27,13 @@ type Craft =
   | 'dhlh'
   | 'qt'
   | 'xxcs'
-  | 'zp';
+  | 'zp'
+  // 注塑车间
+  | 'zs1'
+  | 'zs2';
 
 /** 看板标识：all = 全部工序（首页），assembly = 自动装配线 & 焊接，burncal = 烧录 & 标定，zpcj = 装配车间 */
-export type BoardKey = 'all' | 'assembly' | 'burncal' | 'zpcj';
+export type BoardKey = 'all' | 'assembly' | 'burncal' | 'zpcj' | 'zscj';
 
 /** 工位定义：[工位代码, 产线代码]。用数组而非对象，因为装配车间存在同一工位代码挂多条产线的情况（如 ZP010） */
 type StationDef = [station: string, line: string];
@@ -94,7 +97,6 @@ const STATIONS: Record<Craft, StationDef[]> = {
   hj: [
     ['HJ024', 'L03C108B'],
     ['HJ014', 'L03C108A'],
-    ['HJ017', 'L02C108A'],
     ['HJ023', 'L01C108L'],
     ['HJ022', 'L01C108K'],
     ['HJ021', 'L01C108J'],
@@ -154,8 +156,6 @@ const STATIONS: Record<Craft, StationDef[]> = {
     ['EOL093', 'L28C108CV'],
     ['EOL080', 'L28C108CU'],
     ['EOL091', 'L28C108CT'],
-    ['EOL085', 'L28C108CR'],
-    ['EOL086', 'L28C108CQ'],
     ['EOL092', 'L28C108CE'],
     ['EOL002', 'L28C108CB'],
     ['EOL083', 'L28C108BY'],
@@ -247,6 +247,35 @@ const STATIONS: Record<Craft, StationDef[]> = {
     ['ZP013', 'L08C108ZP'],
     ['ZP014', 'L01C108B'],
   ],
+  zs1: [
+    ['HT150T', 'L02C108A'],
+    ['HT190T', 'L04C108A'],
+    ['DE210T', 'L06C108A'],
+    ['FNK_220TA', 'L07C108A'],
+    ['FNK_220TB', 'L07C108C'],
+    ['FNK_220TC', 'L07C108B'],
+    ['FNK_220TD', 'L07C108D'],
+    ['FNK_220TE', 'L07C108E'],
+    ['FNK_220TF', 'L07C108F'],
+    ['EN350T', 'L09C108A'],
+    ['HT450TB', 'L13C108B'],
+    ['HT470TA', 'L14C108A'],
+    ['HT650TC', 'L16C108C'],
+    ['EN650TA', 'L16C108B'],
+    ['EN650TB', 'L16C108A'],
+    ['EN700TA WPX', 'L18C108A'],
+    ['EN700TB WPX', 'L18C108B'],
+    ['HT450TA', 'L13C108A'],
+    ['HT360TA', 'L10C108A'],
+    ['HT300TA', 'L26C108A'],
+    ['HT300TB', 'L26C108B'],
+    ['ZP001_JGQG', 'L17C108BA'],
+  ],
+  zs2: [
+    ['EOL085', 'L28C108CR'],
+    ['EOL086', 'L28C108CQ'],
+    ['HJ-017', 'L02C108A'],
+  ],
 };
 
 const CRAFT_LABELS: Record<Craft, string> = {
@@ -260,6 +289,8 @@ const CRAFT_LABELS: Record<Craft, string> = {
   qt: '其他',
   xxcs: '下线测试',
   zp: '总成装配',
+  zs1: '一楼注塑',
+  zs2: '一楼装配',
 };
 
 const group = (key: Craft): GroupDef => ({ key, label: CRAFT_LABELS[key], stations: STATIONS[key] });
@@ -269,7 +300,7 @@ const group = (key: Craft): GroupDef => ({ key, label: CRAFT_LABELS[key], statio
  * 新增一块看板只需在此加一项，前后端无需改结构。
  */
 const BOARDS: Record<BoardKey, { subtitle: string; groups: GroupDef[] }> = {
-  // 首页：全部 10 道工序（烧录 → 标定 → 焊接 → 自动装配线 → 装配车间 6 组），不显示副标题
+  // 首页：全部 12 道工序（烧录 → 标定 → 焊接 → 自动装配线 → 装配车间 6 组 → 注塑车间 2 组），不显示副标题
   all: {
     subtitle: '',
     groups: [
@@ -283,6 +314,8 @@ const BOARDS: Record<BoardKey, { subtitle: string; groups: GroupDef[] }> = {
       group('qt'),
       group('xxcs'),
       group('zp'),
+      group('zs1'),
+      group('zs2'),
     ],
   },
   assembly: {
@@ -298,12 +331,17 @@ const BOARDS: Record<BoardKey, { subtitle: string; groups: GroupDef[] }> = {
     subtitle: '装配车间',
     groups: [group('hj'), group('hzj'), group('dhlh'), group('qt'), group('xxcs'), group('zp')],
   },
+  // 注塑车间：一楼注塑 + 一楼装配，副标题为「注塑车间」
+  zscj: {
+    subtitle: '注塑车间',
+    groups: [group('zs1'), group('zs2')],
+  },
 };
 
 export const BOARD_KEYS = Object.keys(BOARDS) as BoardKey[];
 
 export function normalizeBoard(v?: string): BoardKey {
-  if (v === 'assembly' || v === 'burncal' || v === 'zpcj') return v;
+  if (v === 'assembly' || v === 'burncal' || v === 'zpcj' || v === 'zscj') return v;
   return 'all';
 }
 
@@ -337,6 +375,8 @@ interface WorkOrderRow {
   desc: string;
   plan: number;
   done: number;
+  /** 可疑品数量（该工单 suspiciousPartQty） */
+  suspect: number;
   status: string;
 }
 
@@ -603,6 +643,7 @@ export class MesService {
       desc: String(r.partName || ''),
       plan: Number(r.qty || 0),
       done: Number(r.completeQty || 0),
+      suspect: Number(r.suspiciousPartQty || 0),
       status: STATUS_TEXT[r.workOrderStatus] || String(r.workOrderStatus ?? ''),
     }));
 

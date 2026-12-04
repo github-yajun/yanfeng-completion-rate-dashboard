@@ -117,11 +117,16 @@
 .yf-detail-summary { font-size: 12px; color: var(--muted); }
 .yf-detail-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
 .yf-detail-table th { text-align: left; font-weight: 400; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-.yf-detail-table th:nth-child(1) { width: 20%; }
-.yf-detail-table th:nth-child(2) { width: 14%; }
-.yf-detail-table th:nth-child(3) { width: 36%; }
-.yf-detail-table th:nth-child(4), .yf-detail-table th:nth-child(5) { width: 11%; }
-.yf-detail-table th:nth-child(6) { width: 8%; }
+/* 列宽按 9 列分配：工单号 / 零件号 / 零件描述 / 计划 / 完成 / 可疑 / 完成率 / 合格率 / 状态 */
+.yf-detail-table th:nth-child(1) { width: 16%; }
+.yf-detail-table th:nth-child(2) { width: 11%; }
+.yf-detail-table th:nth-child(3) { width: 29%; }
+.yf-detail-table th:nth-child(4),
+.yf-detail-table th:nth-child(5),
+.yf-detail-table th:nth-child(6) { width: 7%; }
+.yf-detail-table th:nth-child(7),
+.yf-detail-table th:nth-child(8) { width: 8%; }
+.yf-detail-table th:nth-child(9) { width: 7%; }
 .yf-detail-table td { padding: 7px 8px; border-bottom: 1px solid #EDF2F9; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .yf-detail-table td.num, .yf-detail-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .yf-detail-table tr:last-child td { border-bottom: 0; }

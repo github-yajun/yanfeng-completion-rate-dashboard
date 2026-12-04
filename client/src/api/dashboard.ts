@@ -1,7 +1,7 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 
 /** 看板标识：all = 全部工序（首页），assembly = 自动装配线 & 焊接，burncal = 烧录 & 标定，zpcj = 装配车间 */
-export type BoardKey = 'all' | 'assembly' | 'burncal' | 'zpcj';
+export type BoardKey = 'all' | 'assembly' | 'burncal' | 'zpcj' | 'zscj';
 
 export interface WorkOrderRow {
   no: string;
@@ -9,6 +9,8 @@ export interface WorkOrderRow {
   desc: string;
   plan: number;
   done: number;
+  /** 该工单可疑品数量 */
+  suspect: number;
   status: string;
 }
 
@@ -25,7 +27,9 @@ export interface Station {
     | 'dhlh'
     | 'qt'
     | 'xxcs'
-    | 'zp';
+    | 'zp'
+    | 'zs1'
+    | 'zs2';
   desc: string;
   plan: number;
   done: number;

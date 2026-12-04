@@ -19,6 +19,7 @@ const BOARDS: { key: BoardKey; subtitle: string }[] = [
   { key: 'assembly', subtitle: '自动装配线 & 焊接' },
   { key: 'burncal', subtitle: '烧录 & 标定' },
   { key: 'zpcj', subtitle: '装配车间' },
+  { key: 'zscj', subtitle: '注塑车间' },
 ];
 
 const COLORS = {
@@ -51,6 +52,8 @@ const PASS_RULES: Record<string, { red: number; green: number }> = {
   qt: { red: 0.95, green: 0.98 },
   xxcs: { red: 0.95, green: 0.98 },
   zp: { red: 0.95, green: 0.98 },
+  zs1: { red: 0.95, green: 0.98 },
+  zs2: { red: 0.95, green: 0.98 },
 };
 
 const EPS = 1e-6;
@@ -75,6 +78,12 @@ const fmt = (n: number) => n.toLocaleString('en-US');
 const pct = (r: number) => (r * 100).toFixed(1);
 /** 合格率：null（完成数为 0）显示「—」 */
 const pass = (r: number | null) => (r === null ? '—' : `${pct(r)}%`);
+
+/** 单条工单合格率 = 1 - 可疑品数 / 完成数，口径与工位级一致 */
+function orderPassRate(o: { done: number; suspect: number }): number | null {
+  if (!o.done || o.done <= 0) return null;
+  return Math.max(0, Math.min(1, 1 - o.suspect / o.done));
+}
 
 function orderStatusColor(status: string): string {
   if (status === '已完成') return COLORS.ok;
@@ -402,6 +411,9 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
                   <th>零件描述</th>
                   <th className="num">计划</th>
                   <th className="num">完成</th>
+                  <th className="num">可疑</th>
+                  <th className="num">完成率</th>
+                  <th className="num">合格率</th>
                   <th>状态</th>
                 </tr>
               </thead>
@@ -413,11 +425,16 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
                     <td className="desc" title={o.desc}>{o.desc}</td>
                     <td className="num">{fmt(o.plan)}</td>
                     <td className="num">{fmt(o.done)}</td>
+                    <td className="num">{fmt(o.suspect)}</td>
+                    <td className="num">{o.plan > 0 ? `${pct(o.done / o.plan)}%` : '—'}</td>
+                    <td className="num" style={{ color: passColor(orderPassRate(o), detail.craft) }}>
+                      {pass(orderPassRate(o))}
+                    </td>
                     <td style={{ color: orderStatusColor(o.status) }}>{o.status}</td>
                   </tr>
                 ))}
                 {detail.orders.length === 0 && (
-                  <tr><td colSpan={6} className="empty">当班暂无计入的工单</td></tr>
+                  <tr><td colSpan={9} className="empty">当班暂无计入的工单</td></tr>
                 )}
               </tbody>
             </table>

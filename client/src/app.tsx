@@ -8,11 +8,12 @@ import BurnCalPage from './pages/BurnCalPage/BurnCalPage';
 import './pages/DashboardPage/dashboard.css';
 
 /**
- * 四条访问地址（basename = /app/app_17k6t7t412g）：
- *  - /         全部工序：烧录 + 标定 + 焊接 + 自动装配线（不显示副标题）
+ * 五条访问地址（basename = /app/app_17k6t7t412g）：
+ *  - /         全部工序：烧录 + 标定 + 焊接 + 自动装配线 + 装配车间 + 注塑车间（不显示副标题）
  *  - /smt-hjzp 自动装配线 & 焊接 → https://yanfeng.feishuapp.com/app/app_17k6t7t412g/smt-hjzp
  *  - /smt-slbd 烧录 & 标定      → https://yanfeng.feishuapp.com/app/app_17k6t7t412g/smt-slbd
  *  - /zpcj     装配车间         → https://yanfeng.feishuapp.com/app/app_17k6t7t412g/zpcj
+ *  - /zscj     注塑车间         → https://yanfeng.feishuapp.com/app/app_17k6t7t412g/zscj
  * 副标题与工位清单均由后端看板注册表下发，路由只负责指定看板标识。
  */
 const RoutesComponent = () => {
@@ -23,6 +24,7 @@ const RoutesComponent = () => {
         <Route path="smt-hjzp" element={<DashboardPage board="assembly" />} />
         <Route path="smt-slbd" element={<BurnCalPage />} />
         <Route path="zpcj" element={<DashboardPage board="zpcj" />} />
+        <Route path="zscj" element={<DashboardPage board="zscj" />} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
