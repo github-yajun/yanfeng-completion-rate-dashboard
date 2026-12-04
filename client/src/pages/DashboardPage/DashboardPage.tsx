@@ -48,9 +48,12 @@ const COLORS = {
  *  - 装配车间（灯板焊接 / 化妆镜 / 点亮老化 / 其他 / 下线测试 / 总成装配）：<95% 红；95% ~ <98% 黄；≥98% 绿
  *  - 一楼注塑：<80% 红；80% ~ <90% 黄；≥90% 绿
  *  - 一楼装配：<95% 红；95% ~ <98% 黄；≥98% 绿
+ *  - 整体合格率（所有看板）：统一按 <95% 红；95% ~ <98% 黄；≥98% 绿
  * 边界说明：按「低于 X 为红」的字面口径，恰好等于 X 时归入黄色区间（即 >= X）。
  */
 const PASS_RULES: Record<string, { red: number; green: number }> = {
+  // 整体完成率卡下的合格率：跨多工序，统一用 95/98 这一档
+  overall: { red: 0.95, green: 0.98 },
   burn: { red: 0.99, green: 1.0 },
   cal: { red: 0.99, green: 1.0 },
   weld: { red: 0.95, green: 0.98 },
@@ -100,7 +103,7 @@ const METRIC_ORDER: { kind: 'section' | 'group'; key: string }[] = [
 
 const EPS = 1e-6;
 
-/** 合格率文字颜色；无规则（如整体合格率跨多工序）或无可判定产出时为中性灰 */
+/** 合格率文字颜色；无规则（如跨两套阈值的车间卡）或无可判定产出时为中性灰 */
 function passColor(rate: number | null, craft: string): string {
   if (rate === null) return COLORS.muted;
   const rule = PASS_RULES[craft];
@@ -451,6 +454,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
             color={overallColor}
             size={dense ? 24 : undefined}
             sub={data ? `合格率 ${pass(data.overall.passRate)}` : undefined}
+            subColor={data ? passColor(data.overall.passRate, 'overall') : undefined}
           />
           {metricNodes}
         </div>
