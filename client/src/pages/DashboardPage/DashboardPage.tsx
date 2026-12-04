@@ -7,15 +7,18 @@ const PATTERN = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket
 // 自动滚动速度 36px/s；用户手动滚动停止 15 秒后恢复自动滚动
 const AUTO_SCROLL_SPEED = 36;
 const RESUME_DELAY = 15000;
+// 工单详情浮层打开后 6 秒自动关闭
+const DETAIL_AUTO_CLOSE = 6000;
 
 /**
  * 看板清单：副标题（为空表示该页不显示副标题）。
- * 页面之间不做底部导航，切换只走地址：/ = 全部工序、/smt-hjzp、/smt-slbd。
+ * 页面之间不做底部导航，切换只走地址：/ = 全部工序、/smt-hjzp、/smt-slbd、/zpcj。
  */
 const BOARDS: { key: BoardKey; subtitle: string }[] = [
   { key: 'all', subtitle: '' },
   { key: 'assembly', subtitle: '自动装配线 & 焊接' },
   { key: 'burncal', subtitle: '烧录 & 标定' },
+  { key: 'zpcj', subtitle: '装配车间' },
 ];
 
 const COLORS = {
@@ -34,6 +37,7 @@ const COLORS = {
  *  - 烧录 / 标定：<99% 红；99% ~ <100% 黄；=100% 绿
  *  - 焊接：<95% 红；95% ~ <98% 黄；≥98% 绿
  *  - 自动装配线：<80% 红；80% ~ <90% 黄；≥90% 绿
+ *  - 装配车间（灯板焊接 / 化妆镜 / 点亮老化 / 其他 / 下线测试 / 总成装配）：<95% 红；95% ~ <98% 黄；≥98% 绿
  * 边界说明：按「低于 X 为红」的字面口径，恰好等于 X 时归入黄色区间（即 >= X）。
  */
 const PASS_RULES: Record<string, { red: number; green: number }> = {
@@ -41,6 +45,12 @@ const PASS_RULES: Record<string, { red: number; green: number }> = {
   cal: { red: 0.99, green: 1.0 },
   weld: { red: 0.95, green: 0.98 },
   auto: { red: 0.8, green: 0.9 },
+  hj: { red: 0.95, green: 0.98 },
+  hzj: { red: 0.95, green: 0.98 },
+  dhlh: { red: 0.95, green: 0.98 },
+  qt: { red: 0.95, green: 0.98 },
+  xxcs: { red: 0.95, green: 0.98 },
+  zp: { red: 0.95, green: 0.98 },
 };
 
 const EPS = 1e-6;
@@ -134,6 +144,8 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   const [detail, setDetail] = useState<Station | null>(null);
   // 只有内容溢出、进入自动循环滚动时才渲染第二份内容
   const [overflowing, setOverflowing] = useState(false);
+  // 用户正在手动滚动（含停止后 15 秒静默期）：此期间不渲染第二份内容，避免手动滚动看到重复卡片
+  const [autoPaused, setAutoPaused] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const scrollPausedRef = useRef(false);
@@ -206,6 +218,16 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
     };
   }, [data, board]);
 
+  // 恢复自动滚动时第二份内容刚被挂回来：若滚动位置已越过一份内容高度，先折回，避免看起来跳了一下
+  useEffect(() => {
+    if (autoPaused) return;
+    const stage = stageRef.current;
+    const content = contentRef.current;
+    if (!stage || !content) return;
+    const h = content.offsetHeight;
+    if (h > 0 && stage.scrollTop >= h) stage.scrollTop = stage.scrollTop % h;
+  }, [autoPaused]);
+
   // 自动循环滚动：直接驱动原生 scrollTop，用户手动滑动天然优先
   useEffect(() => {
     const stage = stageRef.current;
@@ -231,15 +253,24 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // 用户一操作就暂停自动滚动，停止操作 15 秒后恢复
+  // 用户一操作就暂停自动滚动，并撤掉第二份内容（此时是普通列表，滚到底就结束）；
+  // 停止操作 15 秒后恢复自动滚动，同时把第二份内容加回来继续无缝循环。
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
     const pause = () => {
       scrollPausedRef.current = true;
+      // 若此刻已滚到第二份内容里，先折回第一份（两份内容一致，画面不变），
+      // 这样下面撤掉第二份时不会出现位置跳动。
+      const content = contentRef.current;
+      const h = content?.offsetHeight || 0;
+      if (h > 0 && stage.scrollTop >= h) stage.scrollTop = stage.scrollTop % h;
+      // React 对相同状态会跳过重渲染，重复触发无额外开销
+      setAutoPaused(true);
       window.clearTimeout(resumeTimerRef.current);
       resumeTimerRef.current = window.setTimeout(() => {
         scrollPausedRef.current = false;
+        setAutoPaused(false);
       }, RESUME_DELAY);
     };
     const events: (keyof HTMLElementEventMap)[] = ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown'];
@@ -250,6 +281,13 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
     };
   }, []);
 
+  // 工单详情浮层：打开后 6 秒自动关闭（大屏无人操作时不会一直挡着卡片）
+  useEffect(() => {
+    if (!detail) return;
+    const timer = window.setTimeout(() => setDetail(null), DETAIL_AUTO_CLOSE);
+    return () => window.clearTimeout(timer);
+  }, [detail]);
+
   const openDetail = (e: React.MouseEvent, s: Station) => {
     e.stopPropagation();
     setDetail(s);
@@ -258,7 +296,9 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   const overallColor = data ? statusColor(data.overall.status)[1] : undefined;
   const groups = data?.groups || [];
   // 指标卡数量 = 整体 + 各工序分组 + 计划/完成
-  const metricCols = Math.max(1, groups.length + 2);
+  const metricTotal = Math.max(1, groups.length + 2);
+  // 超过 6 张时折成两行（装配车间 6 个分组 → 8 张卡 → 每行 4 张）
+  const metricCols = metricTotal <= 6 ? metricTotal : Math.ceil(metricTotal / 2);
   // 5 列以上（首页四工序）收紧字号，避免「计划 / 完成」这类长数字挤压换行
   const dense = metricCols >= 5;
 
@@ -277,6 +317,12 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
 
   return (
     <div className="yf-page" onClick={() => setDetail(null)}>
+      {/* 背景纹样用 <img> 而不是 CSS background-image：
+          线上 CSS 由 CDN 域名加载，CSS 里的 /spark/... 绝对路径会被解析到 CDN 域名下导致 404；
+          <img src> 以页面域名解析，才能拿到存储对象。 */}
+      <div className="yf-bg" aria-hidden="true">
+        <img src={PATTERN} alt="" />
+      </div>
       <div className="yf-top">
         <div className="yf-header">
           <div className="yf-logo"><img src={LOGO} alt="延锋" /></div>
@@ -293,6 +339,11 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
           className={`yf-metrics${dense ? ' is-dense' : ''}`}
           style={{ gridTemplateColumns: `repeat(${metricCols}, 1fr)` }}
         >
+          <Metric
+            label="计划 / 完成"
+            value={data ? `${fmt(data.overall.plan)} / ${fmt(data.overall.done)}` : '—'}
+            size={dense ? 17 : 22}
+          />
           <Metric
             label="整体完成率"
             value={data ? `${pct(data.overall.rate)}%` : '—'}
@@ -312,11 +363,6 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
                 subColor={passColor(g.passRate, g.key)}
               />
             ))}
-          <Metric
-            label="计划 / 完成"
-            value={data ? `${fmt(data.overall.plan)} / ${fmt(data.overall.done)}` : '—'}
-            size={dense ? 17 : 22}
-          />
         </div>
       </div>
 
@@ -329,8 +375,8 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
             {data && groups.length === 0 && <div className="yf-error">当班暂无计入的工单</div>}
             {groupNodes}
           </div>
-          {/* 仅溢出滚动时渲染第二份内容，完整显示时不存在克隆节点 */}
-          {overflowing && (
+          {/* 第二份内容只在自动滚动时渲染：手动滚动期间不生成，避免看到重复卡片 */}
+          {overflowing && !autoPaused && (
             <div className="yf-content yf-clone" aria-hidden="true">
               {groupNodes}
             </div>
