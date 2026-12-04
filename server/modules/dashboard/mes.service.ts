@@ -388,6 +388,41 @@ const DAY_REST = [[0, 15], [135, 150], [270, 300], [495, 510], [705, 720]];
 const NIGHT_REST = [[0, 15], [135, 150], [270, 300], [495, 510], [705, 720]];
 const NET_WORK_MIN = 630;
 
+/**
+ * 休息制度：不同工序的班中休息不同，但**班次窗口本身不变**
+ * （早班 06:30–18:29:59、夜班 18:30–06:29:59，各 720min）。
+ * 差异只影响「净工作时间」与由此算出的基准完成率：
+ *  - standard：两班各 5 段共 90min，净工作 630min（SMT、装配车间、一楼装配均按此）
+ *  - none：注塑车间无休息，净工作 720min（同样时刻基准更高，即进度要求更快）
+ */
+interface RestProfile {
+  day: number[][];
+  night: number[][];
+  netWorkMin: number;
+}
+
+const REST_STANDARD: RestProfile = { day: DAY_REST, night: NIGHT_REST, netWorkMin: NET_WORK_MIN };
+const REST_NONE: RestProfile = { day: [], night: [], netWorkMin: 720 };
+
+/** 按工序指定休息制度；未列出的工序一律「标准」 */
+const CRAFT_REST: Partial<Record<Craft, RestProfile>> = {
+  zs1: REST_NONE, // 一楼注塑：无休息时间
+};
+
+/**
+ * 由「班次已过分钟数」算基准完成率（净工作分钟 ÷ 净工作总时长）。
+ * 休息区间为左闭右开，与 elapsedMin 取交集后累加。
+ */
+function baseOf(elapsedMin: number, night: boolean, rest: RestProfile): number {
+  const rests = night ? rest.night : rest.day;
+  const restMin = rests.reduce(
+    (s, [a, b]) => s + Math.max(0, Math.min(elapsedMin, b) - Math.max(0, a)),
+    0,
+  );
+  const workMin = Math.max(0, elapsedMin - restMin);
+  return workMin / rest.netWorkMin;
+}
+
 // 结果缓存 TTL：多屏/多标签同时观看时只打一次 MES。
 // 装配车间单次需查 144 个产线（约 7 秒），40 秒缓存可让 60 秒轮询稳定复用同一次结果
 const CACHE_MS = 40000;
@@ -572,13 +607,9 @@ export class MesService {
       elapsedMin = Math.max(0, mins);
     }
 
-    const rests = night ? NIGHT_REST : DAY_REST;
-    const restMin = rests.reduce(
-      (s, [a, b]) => s + Math.max(0, Math.min(elapsedMin, b) - Math.max(0, a)),
-      0,
-    );
-    const workMin = Math.max(0, elapsedMin - restMin);
-    const base = workMin / NET_WORK_MIN;
+    // 基准按「标准休息制度」计算（页面上展示的班次基准、整体完成率健康度都用这个口径）；
+    // 注塑等无休息工序在分组/工位层用 baseOf() 单独重算，见 buildDashboard
+    const base = baseOf(elapsedMin, night, REST_STANDARD);
     return { night, start, end, elapsedMin, base };
   }
 
@@ -709,6 +740,13 @@ export class MesService {
     const def = BOARDS[board];
     const win = this.shiftWindow(new Date());
 
+    // 各工序基准：休息制度不同 → 同一时刻基准不同（一楼注塑无休息，净工作 720min，基准更高）
+    const baseByCraft = new Map<Craft, number>();
+    def.groups.forEach((g) => {
+      baseByCraft.set(g.key, baseOf(win.elapsedMin, win.night, CRAFT_REST[g.key] || REST_STANDARD));
+    });
+    const baseOfCraft = (k: Craft) => baseByCraft.get(k) ?? win.base;
+
     // 拍平成待查询工位列表，按批次并发（每批 6 个），避免 MES 服务端限流
     // 拍平成待查询工位列表；装配车间同一工位代码可能挂多条产线，故用「工位|产线」做聚合键
     const targets = def.groups.flatMap((g) =>
@@ -724,7 +762,7 @@ export class MesService {
       const batch = targets.slice(i, i + BATCH);
       const rows = await Promise.all(
         batch.map((t) =>
-          this.queryStation(t.station, t.line, t.group as Craft, win).catch((e: any) => {
+          this.queryStation(t.station, t.line, t.group, { ...win, base: baseOfCraft(t.group) }).catch((e: any) => {
             this.logger.warn(`工位 ${t.station} 查询失败: ${e.message}`);
             return null;
           }),
@@ -759,7 +797,8 @@ export class MesService {
           // 合格率按完成数加权（可疑品合计 ÷ 完成合计），不是各工位合格率的平均数
           suspect: s.suspect,
           passRate: passRateOf(s.suspect, s.done),
-          status: healthStatus(rate, win.base),
+          status: healthStatus(rate, baseOfCraft(g.key)),
+          base: baseOfCraft(g.key),
           stations,
         };
       })
@@ -775,6 +814,13 @@ export class MesService {
         const picked = groups.filter((g) => sec.groups.includes(g.key as Craft));
         const t = sum(picked as unknown as StationAgg[]);
         const rate = rateOf(t);
+        // 车间基准按成员工序的计划数加权：注塑车间含「无休息」的一楼注塑与「标准」的一楼装配，
+        // 直接取某一条都不对，按 plan 加权后约等于占比最大的那一道工序
+        const planSum = picked.reduce((s, g) => s + g.plan, 0);
+        const secBase =
+          planSum > 0
+            ? picked.reduce((s, g) => s + g.plan * (g.base ?? win.base), 0) / planSum
+            : win.base;
         return {
           key: sec.key,
           label: sec.label,
@@ -783,7 +829,7 @@ export class MesService {
           rate,
           suspect: t.suspect,
           passRate: passRateOf(t.suspect, t.done),
-          status: healthStatus(rate, win.base),
+          status: healthStatus(rate, secBase),
         };
       })
       .filter((sec) => sec.plan > 0 || sec.done > 0);

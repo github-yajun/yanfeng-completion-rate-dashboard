@@ -46,6 +46,8 @@ const COLORS = {
  *  - 焊接：<95% 红；95% ~ <98% 黄；≥98% 绿
  *  - 自动装配线：<80% 红；80% ~ <90% 黄；≥90% 绿
  *  - 装配车间（灯板焊接 / 化妆镜 / 点亮老化 / 其他 / 下线测试 / 总成装配）：<95% 红；95% ~ <98% 黄；≥98% 绿
+ *  - 一楼注塑：<80% 红；80% ~ <90% 黄；≥90% 绿
+ *  - 一楼装配：<95% 红；95% ~ <98% 黄；≥98% 绿
  * 边界说明：按「低于 X 为红」的字面口径，恰好等于 X 时归入黄色区间（即 >= X）。
  */
 const PASS_RULES: Record<string, { red: number; green: number }> = {
@@ -59,13 +61,15 @@ const PASS_RULES: Record<string, { red: number; green: number }> = {
   qt: { red: 0.95, green: 0.98 },
   xxcs: { red: 0.95, green: 0.98 },
   zp: { red: 0.95, green: 0.98 },
-  zs1: { red: 0.95, green: 0.98 },
+  // 一楼注塑按注塑车间的口径：<80% 红、80%~<90% 黄、>=90% 绿（其余工序一律 95/98）
+  zs1: { red: 0.8, green: 0.9 },
   zs2: { red: 0.95, green: 0.98 },
   // 车间级汇总卡：只有「车间内各工序规则一致」时才能给一个统一阈值着色。
-  // 装配车间（0.95/0.98）、注塑车间（0.95/0.98）、烧录&标定（0.99/1.0）各自统一；
-  // SMT 装配车间含焊接（0.95/0.98）与自动装配线（0.80/0.90）两套规则，无法合并，故意不给规则 → 中性灰。
+  // 装配车间（0.95/0.98）、烧录&标定（0.99/1.0）各自统一；
+  // 注塑车间含一楼注塑（0.80/0.90）与一楼装配（0.95/0.98）、
+  // SMT 装配车间含焊接（0.95/0.98）与自动装配线（0.80/0.90），两套规则无法合并，
+  // 故意不给规则 → 中性灰，仅完成率仍按健康度着色。
   zpcj: { red: 0.95, green: 0.98 },
-  zscj: { red: 0.95, green: 0.98 },
   burncal: { red: 0.99, green: 1.0 },
 };
 
@@ -156,6 +160,15 @@ function StationCard({ s, onClick }: { s: Station; onClick: (e: React.MouseEvent
   );
 }
 
+/**
+ * 指标卡左侧色条的三级品牌渐变（由深到浅，色相统一为品牌蓝 #004EA2）：
+ *  1 = 品牌原色，用于「计划 / 完成」「整体完成率」两张固定卡，任何页面都不淡化；
+ *  2 = 第一级淡化（55%），用于车间级汇总卡；
+ *  3 = 第二级淡化（30%），用于工序卡。
+ * 分页看板没有车间层，只有两级：固定卡 1 级、工序卡 2 级。
+ */
+type Tone = 1 | 2 | 3;
+
 function Metric({
   label,
   value,
@@ -163,6 +176,7 @@ function Metric({
   size,
   sub,
   subColor,
+  tone = 1,
 }: {
   label: string;
   value: string;
@@ -170,9 +184,10 @@ function Metric({
   size?: number;
   sub?: string;
   subColor?: string;
+  tone?: Tone;
 }) {
   return (
-    <div className="yf-metric">
+    <div className={`yf-metric${tone > 1 ? ` tone-${tone}` : ''}`}>
       <div className="yf-metric-label">{label}</div>
       <div
         className="yf-metric-value"
@@ -358,6 +373,8 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   const listedGroupKeys = new Set<string>();
   const metricNodes: React.ReactNode[] = [];
   if (data) {
+    // 工序卡色条：首页有车间层，工序卡取第 3 级；分页看板没有车间层，工序卡取第 2 级
+    const groupTone: Tone = sections.length > 0 ? 3 : 2;
     const sectionCard = (s: Section) => (
       <Metric
         key={`s-${s.key}`}
@@ -367,6 +384,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
         size={dense ? 24 : undefined}
         sub={`合格率 ${pass(s.passRate)}`}
         subColor={passColor(s.passRate, s.key)}
+        tone={2}
       />
     );
     const groupCard = (g: StationGroup) => {
@@ -380,6 +398,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
           size={dense ? 24 : undefined}
           sub={`合格率 ${pass(g.passRate)}`}
           subColor={passColor(g.passRate, g.key)}
+          tone={groupTone}
         />
       );
     };
