@@ -3,9 +3,7 @@ import {
   fetchDashboard,
   type BoardKey,
   type DashboardData,
-  type Section,
   type Station,
-  type StationGroup,
 } from '@client/src/api/dashboard';
 
 const LOGO = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket_aadlcaurlichq/1883475102139603.png';
@@ -77,29 +75,12 @@ const PASS_RULES: Record<string, { red: number; green: number }> = {
 };
 
 /**
- * 首页指标卡顺序（用户指定）：
- * 计划/完成 → 整体完成率 → 装配车间 → 注塑车间 → SMT装配车间 → 烧录&标定车间 → 各工序。
- * 工序部分按「装配车间 5 个 → 注塑车间 2 个 → 自动装配线/焊接 → 标定/烧录」排列，
- * 未列入的工序分组（如「其他」）按后端顺序补在末尾，保证不漏卡。
- * 数量上正好 18 张：前 6 张为车间级，后 12 张为工序级，按 6 列铺 3 行时第一行整齐排满车间级。
+ * 指标卡排序规则：
+ *  - 「计划 / 完成」「整体完成率」两张固定前置卡永远排最左，不参与排序；
+ *  - 车间级汇总卡一段、工序卡一段，段内各自按完成率升序（低在前，问题优先暴露），
+ *    与工位卡片「组内按完成率升序」的口径一致；完成率相同则保持后端下发顺序。
+ * 因此每次刷新（60 秒）卡片位置都可能变化，这是预期行为。
  */
-const METRIC_ORDER: { kind: 'section' | 'group'; key: string }[] = [
-  { kind: 'section', key: 'zpcj' },
-  { kind: 'section', key: 'zscj' },
-  { kind: 'section', key: 'assembly' },
-  { kind: 'section', key: 'burncal' },
-  { kind: 'group', key: 'hzj' },
-  { kind: 'group', key: 'dhlh' },
-  { kind: 'group', key: 'xxcs' },
-  { kind: 'group', key: 'zp' },
-  { kind: 'group', key: 'hj' },
-  { kind: 'group', key: 'zs2' },
-  { kind: 'group', key: 'zs1' },
-  { kind: 'group', key: 'auto' },
-  { kind: 'group', key: 'weld' },
-  { kind: 'group', key: 'cal' },
-  { kind: 'group', key: 'burn' },
-];
 
 const EPS = 1e-6;
 
@@ -360,26 +341,27 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   // 5 列以上收紧字号，避免「计划 / 完成」这类长数字挤压换行
   const dense = metricCols >= 5;
 
-  // 指标卡节点：先按 METRIC_ORDER 排，未列入的分组补在末尾
-  const sectionByKey = new Map(sections.map((s) => [s.key, s]));
-  const groupByKey = new Map(groups.map((g) => [g.key, g]));
-  const listedGroupKeys = new Set<string>();
+  // 指标卡节点：固定前置卡（计划/完成、整体）→ 车间卡（按完成率升序）→ 工序卡（按完成率升序）
+  // 注意：只对指标卡排序，不动下方滚动区里分组与工位卡片的顺序
+  const sortedSections = [...sections].sort((a, b) => a.rate - b.rate);
+  const sortedGroups = [...groups].sort((a, b) => a.rate - b.rate);
   const metricNodes: React.ReactNode[] = [];
   if (data) {
-    const sectionCard = (s: Section) => (
-      <Metric
-        key={`s-${s.key}`}
-        label={`${s.label}完成率`}
-        value={`${pct(s.rate)}%`}
-        color={statusColor(s.status)[1]}
-        size={dense ? 24 : undefined}
-        sub={`合格率 ${pass(s.passRate)}`}
-        subColor={passColor(s.passRate, s.key)}
-      />
-    );
-    const groupCard = (g: StationGroup) => {
-      listedGroupKeys.add(g.key);
-      return (
+    sortedSections.forEach((s) => {
+      metricNodes.push(
+        <Metric
+          key={`s-${s.key}`}
+          label={`${s.label}完成率`}
+          value={`${pct(s.rate)}%`}
+          color={statusColor(s.status)[1]}
+          size={dense ? 24 : undefined}
+          sub={`合格率 ${pass(s.passRate)}`}
+          subColor={passColor(s.passRate, s.key)}
+        />,
+      );
+    });
+    sortedGroups.forEach((g) => {
+      metricNodes.push(
         <Metric
           key={`g-${g.key}`}
           label={`${g.label}完成率`}
@@ -388,21 +370,8 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
           size={dense ? 24 : undefined}
           sub={`合格率 ${pass(g.passRate)}`}
           subColor={passColor(g.passRate, g.key)}
-        />
+        />,
       );
-    };
-    METRIC_ORDER.forEach((it) => {
-      if (it.kind === 'section') {
-        const s = sectionByKey.get(it.key);
-        if (s) metricNodes.push(sectionCard(s));
-      } else {
-        const g = groupByKey.get(it.key);
-        if (g) metricNodes.push(groupCard(g));
-      }
-    });
-    // 兜底：后端下发了但顺序表里没写的分组（如「其他」）
-    groups.forEach((g) => {
-      if (!listedGroupKeys.has(g.key)) metricNodes.push(groupCard(g));
     });
   }
 
