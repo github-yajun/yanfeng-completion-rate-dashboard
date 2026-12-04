@@ -160,15 +160,7 @@ function StationCard({ s, onClick }: { s: Station; onClick: (e: React.MouseEvent
   );
 }
 
-/**
- * 指标卡左侧色条的三级品牌渐变（由深到浅，色相统一为品牌蓝 #004EA2）：
- *  1 = 品牌原色，用于「计划 / 完成」「整体完成率」两张固定卡，任何页面都不淡化；
- *  2 = 第一级淡化（55%），用于车间级汇总卡；
- *  3 = 第二级淡化（30%），用于工序卡。
- * 分页看板没有车间层，只有两级：固定卡 1 级、工序卡 2 级。
- */
-type Tone = 1 | 2 | 3;
-
+/** 指标卡：左侧色条统一用品牌原色（不做分级淡化） */
 function Metric({
   label,
   value,
@@ -176,7 +168,6 @@ function Metric({
   size,
   sub,
   subColor,
-  tone = 1,
 }: {
   label: string;
   value: string;
@@ -184,10 +175,9 @@ function Metric({
   size?: number;
   sub?: string;
   subColor?: string;
-  tone?: Tone;
 }) {
   return (
-    <div className={`yf-metric${tone > 1 ? ` tone-${tone}` : ''}`}>
+    <div className="yf-metric">
       <div className="yf-metric-label">{label}</div>
       <div
         className="yf-metric-value"
@@ -373,8 +363,6 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   const listedGroupKeys = new Set<string>();
   const metricNodes: React.ReactNode[] = [];
   if (data) {
-    // 工序卡色条：首页有车间层，工序卡取第 3 级；分页看板没有车间层，工序卡取第 2 级
-    const groupTone: Tone = sections.length > 0 ? 3 : 2;
     const sectionCard = (s: Section) => (
       <Metric
         key={`s-${s.key}`}
@@ -384,7 +372,6 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
         size={dense ? 24 : undefined}
         sub={`合格率 ${pass(s.passRate)}`}
         subColor={passColor(s.passRate, s.key)}
-        tone={2}
       />
     );
     const groupCard = (g: StationGroup) => {
@@ -398,7 +385,6 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
           size={dense ? 24 : undefined}
           sub={`合格率 ${pass(g.passRate)}`}
           subColor={passColor(g.passRate, g.key)}
-          tone={groupTone}
         />
       );
     };
