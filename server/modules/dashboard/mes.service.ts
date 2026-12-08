@@ -20,6 +20,7 @@ import {
   normalizeBoard,
   type BoardKey,
   type Craft,
+  DEFAULT_DASHBOARD_CONFIG,
 } from '../config/dashboard.defaults';
 import { ConfigService } from '../config/config.service';
 import {
@@ -643,7 +644,14 @@ export class MesService {
   }
 
   private async buildDashboard(board: BoardKey): Promise<any> {
-    const cfg = await this.config.getForDashboard();
+    // 配置服务出任何问题都不能拖垮看板本身：兜底用内置默认配置
+    let cfg: DashboardConfig;
+    try {
+      cfg = await this.config.getForDashboard();
+    } catch (e: any) {
+      this.logger.warn(`读取看板配置失败，回退内置默认配置：${e?.message ?? e}`);
+      cfg = DEFAULT_DASHBOARD_CONFIG;
+    }
     const def = this.resolveBoard(cfg, board);
     const ownerIndex = buildOwnerIndex(cfg.owners ?? []);
     const win = this.shiftWindow(new Date());

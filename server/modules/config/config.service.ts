@@ -104,7 +104,7 @@ export class ConfigService {
   }
 
   private normalize(cfg: DashboardConfig): DashboardConfig {
-    return this.normalizeRest(this.normalize(cfg));
+    return this.normalizeRest(this.normalizeSections(cfg));
   }
 
   /** 读取配置；数据库不可用时回退到本地文件 / 内置默认值，绝不抛错 */
