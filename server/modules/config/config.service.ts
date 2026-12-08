@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
+import { FileService } from '@lark-apaas/fullstack-nestjs-core';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
@@ -16,6 +17,8 @@ const TABLE = 'dashboard_config';
 const ROW_ID = '00000000-0000-0000-0000-000000000001';
 /** 本地预览专用落盘文件：仅在非 production 且数据库不可用时使用，保证能完整试操作 */
 const LOCAL_FILE = '.cache/dashboard-config.json';
+/** 文件存储里的配置路径 */
+const FILE_PATH = 'config/dashboard.json';
 
 /** 注入令牌来自平台 DataPaas 模块（不直接 import 该包，避免多一层传递依赖） */
 const DRIZZLE_TOKEN = 'DRIZZLE_DATABASE';
@@ -30,7 +33,57 @@ export class ConfigService {
   private lastError = '';
   private lastUpdatedAt: string | null = null;
 
-  constructor(@Optional() @Inject(DRIZZLE_TOKEN) private readonly db: any) {}
+  constructor(
+    @Optional() @Inject(DRIZZLE_TOKEN) private readonly db: any,
+    @Optional() private readonly files: FileService,
+  ) {}
+
+  /** 从数据库读取（开发环境用；线上没有表时静默返回 null） */
+  private async readFromDb(): Promise<DashboardConfig | null> {
+    if (!this.db) return null;
+    try {
+      const raw: any = await this.db.execute(
+        sql`SELECT payload FROM dashboard_config WHERE id = ${ROW_ID} LIMIT 1`,
+      );
+      const list: any[] = Array.isArray(raw) ? raw : (raw?.rows ?? []);
+      if (!list.length) return null;
+      return this.mergeWithDefaults(list[0].payload);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * 首选存储：平台文件存储（TOS）。
+   * 线上库禁止 DDL，建不了表，所以配置改成存 JSON 文件，开发/线上都可用。
+   */
+  private async readFromFile(): Promise<DashboardConfig | null> {
+    if (!this.files) return null;
+    try {
+      const bucket = await this.files.getDefaultBucket();
+      const res: any = await this.files.from(bucket).download(FILE_PATH);
+      const content = res?.content;
+      if (!content) return null;
+      const text = typeof content.text === 'function' ? await content.text() : Buffer.from(content).toString('utf8');
+      return this.mergeWithDefaults(JSON.parse(text));
+    } catch (e: any) {
+      const msg = String(e?.message ?? e);
+      if (!/not found|404|NoSuchKey|does not exist/i.test(msg)) {
+        this.logger.warn(`读取配置文件失败：${msg.slice(0, 160)}`);
+      }
+      return null;
+    }
+  }
+
+  private async writeToFile(config: DashboardConfig): Promise<void> {
+    const bucket = await this.files!.getDefaultBucket();
+    await this.files!.from(bucket).upload(Buffer.from(JSON.stringify(config), 'utf8'), {
+      filePath: FILE_PATH,
+      fileName: 'dashboard.json',
+      contentType: 'application/json',
+      upsert: true,
+    });
+  }
 
   /** 建表（幂等）。失败只尝试一次，避免每个请求都撞库 */
   private async ensureTable(): Promise<boolean> {
@@ -132,6 +185,20 @@ export class ConfigService {
 
   /** 读取配置；数据库不可用时回退到本地文件 / 内置默认值，绝不抛错 */
   async getConfig(): Promise<ConfigResponse> {
+    // 1) 平台文件存储优先（线上库禁止 DDL，这是唯一在线上可写的地方）
+    if (this.files) {
+      const fromFile = await this.readFromFile();
+      // 文件还没写过时，回落到数据库（开发环境用），再回落到默认值
+      const fromDb = fromFile ? null : await this.readFromDb();
+      const config = this.normalize(fromFile ?? fromDb ?? DEFAULT_DASHBOARD_CONFIG);
+      this.cache = { at: Date.now(), config };
+      return {
+        config,
+        storage: 'file',
+        updatedAt: null,
+        message: fromFile ? undefined : '尚未保存过配置，当前展示内置默认值',
+      };
+    }
     const ok = await this.ensureTable();
     if (!ok) {
       const local = this.readLocal();
@@ -180,6 +247,23 @@ export class ConfigService {
   /** 整份保存；返回保存后的配置 */
   async saveConfig(input: DashboardConfig): Promise<ConfigResponse> {
     const config = this.normalize(this.mergeWithDefaults(input));
+    // 1) 平台文件存储优先
+    if (this.files) {
+      try {
+        await this.writeToFile(config);
+        this.cache = { at: Date.now(), config };
+        return {
+          config,
+          storage: 'file',
+          updatedAt: new Date().toISOString(),
+          message: '已保存',
+        };
+      } catch (e: any) {
+        const err: any = new Error(`保存失败：${String(e?.message ?? e).slice(0, 160)}`);
+        err.status = 503;
+        throw err;
+      }
+    }
     const ok = await this.ensureTable();
     if (!ok) {
       // 本地预览：落盘，保证交互可完整试用

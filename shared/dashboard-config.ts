@@ -93,7 +93,7 @@ export interface DashboardConfig {
 export interface ConfigResponse {
   config: DashboardConfig;
   /** db = 读自数据库；default = 数据库不可用，正在用内置默认值 */
-  storage: 'db' | 'default';
+  storage: 'db' | 'default' | 'file';
   updatedAt: string | null;
   /** 出错时的原因，便于配置页提示 */
   message?: string;

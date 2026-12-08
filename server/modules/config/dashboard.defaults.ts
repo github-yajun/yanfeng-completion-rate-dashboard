@@ -462,5 +462,18 @@ export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
   owners: SOP_OWNER_SEED.map((o) => ({ project: o.project, part: o.part, desc: o.desc, owner: o.owner })),
   restProfiles: DEFAULT_REST_PROFILES,
   // 空名单：第一个打开配置页的人自动成为管理员（见 ConfigPermissionService）
-  permissions: { members: [] },
+  // 出厂名单：与当前维护人员一致；后续在配置页「权限管理」里增删
+  permissions: {
+    members: [
+      { userId: '1798917196525587', name: 'Cao Hui (Jim.Suzhou.CN)', level: 'read', tabs: ['section', 'craft', 'station', 'rest', 'owner'] },
+      { userId: '1798916922377366', name: 'Ze.Xianghe (Shanghai.CN)', level: 'edit', tabs: ['section', 'craft', 'station', 'rest', 'owner'] },
+      { userId: '186963185259393', name: 'Wang Chao (Suzhou.CN)', level: 'edit', tabs: ['section', 'craft', 'station', 'rest', 'owner'] },
+      { userId: '178939236890762', name: 'Jiang Wei04 (Shanghai.CN)', level: 'edit', tabs: ['section', 'craft', 'station', 'rest', 'owner'] },
+      { userId: '178917572742235', name: 'Zeng Xin (Shanghai.CN)', level: 'edit', tabs: ['section', 'craft', 'station', 'rest', 'owner'] },
+      { userId: '185169368315468', name: 'Zhang Zheng (Suzhou.CN)', level: 'edit', tabs: ['section', 'craft', 'station', 'rest', 'owner'] },
+      { userId: '185791466291044', name: 'Ding Fei (Jinfu.Suzhou.CN)', level: 'edit', tabs: ['section', 'craft', 'station', 'rest', 'owner'] },
+      { userId: '185893083817034', name: 'Tang Ruiyu (Suzhou.CN)', level: 'edit', tabs: ['section', 'craft', 'station', 'rest', 'owner'] },
+      { userId: '1798918340932666', name: 'Chen Yayun (chenyayun.Shanghai.CN)', level: 'manage', tabs: ['section', 'craft', 'station', 'rest', 'owner'] },
+    ],
+  },
 };
