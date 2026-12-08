@@ -14,6 +14,12 @@ export class DashboardController {
     return this.mesService.getDashboard(normalizeBoard(board));
   }
 
+  /** 产线代码 → 产线名称（配置页「工位维护」展示用，10 分钟缓存） */
+  @Get('line-names')
+  async lineNames() {
+    return { names: await this.mesService.getLineNames() };
+  }
+
   /** 轻量健康检查 */
   @Get('health')
   health() {

@@ -140,3 +140,27 @@
   .yf-metrics { grid-template-columns: repeat(2, 1fr); }
   .yf-footer { flex-direction: column; gap: 6px; align-items: flex-start; }
 }
+
+/* 工位卡片最底部：项目：负责人（有命中才渲染，靠左） */
+.yf-card-owner {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--blue);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 明细表有负责人列时（10 列）重新分配列宽，保证不挤压、不省略 */
+.yf-detail-table.has-owner th:nth-child(1) { width: 15%; }
+.yf-detail-table.has-owner th:nth-child(2) { width: 10%; }
+.yf-detail-table.has-owner th:nth-child(3) { width: 26%; }
+.yf-detail-table.has-owner th:nth-child(4),
+.yf-detail-table.has-owner th:nth-child(5),
+.yf-detail-table.has-owner th:nth-child(6) { width: 6.5%; }
+.yf-detail-table.has-owner th:nth-child(7),
+.yf-detail-table.has-owner th:nth-child(8) { width: 7.5%; }
+.yf-detail-table.has-owner th:nth-child(9) { width: 6%; }
+.yf-detail-table.has-owner th:nth-child(10) { width: 8%; }
+.yf-detail-table td.owner { color: var(--blue); }

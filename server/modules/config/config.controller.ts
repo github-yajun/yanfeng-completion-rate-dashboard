@@ -1,0 +1,46 @@
+import { Body, Controller, ForbiddenException, Get, Put } from '@nestjs/common';
+
+import { hasAnyRead, hasAnyWrite } from '../../../shared/config-permission';
+import type { DashboardConfig } from '../../../shared/dashboard-config';
+import { ConfigService } from './config.service';
+import { ConfigPermissionService } from './permission.service';
+
+@Controller('api/config')
+export class ConfigController {
+  constructor(
+    private readonly config: ConfigService,
+    private readonly perm: ConfigPermissionService,
+  ) {}
+
+  /** 当前登录人在配置页上的能力（标签页可见性 + 读写） */
+  @Get('me')
+  async me() {
+    return this.perm.resolve();
+  }
+
+  /** 读取整份配置；没有任何标签页权限时整页拦截 */
+  @Get()
+  async read() {
+    const me = await this.perm.resolve();
+    if (!hasAnyRead(me.caps)) {
+      throw new ForbiddenException('当前账号没有看板配置的维护权限，请联系管理员授权');
+    }
+    const res = await this.config.getConfig();
+    return { ...res, me };
+  }
+
+  /**
+   * 整份保存。按标签页权限裁剪：没有写权限的标签页一律保留库里的原值，
+   * 防止绕过前端直接 PUT 提权。
+   */
+  @Put()
+  async save(@Body() body: DashboardConfig) {
+    const me = await this.perm.resolve();
+    if (!hasAnyWrite(me.caps)) {
+      throw new ForbiddenException('当前账号只有查看权限，不能保存');
+    }
+    const stored = (await this.config.getConfig()).config;
+    const merged = this.perm.mergeByCaps(body as any, stored as any, me.caps);
+    return this.config.saveConfig(merged as DashboardConfig);
+  }
+}

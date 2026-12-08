@@ -62,3 +62,6 @@ pnpm-lock.yaml
 
 # Agent files
 .agent/
+
+# 本地预览/构建缓存
+.cache/

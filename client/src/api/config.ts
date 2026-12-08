@@ -1,0 +1,33 @@
+import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+
+import type { ConfigResponse, DashboardConfig } from '../../../shared/dashboard-config';
+import type { ConfigMe } from '../../../shared/config-permission';
+
+/** 读取整份看板配置（车间 / 工序 / 工位 / 负责人 / 休息制度） */
+export async function fetchConfig(): Promise<ConfigResponse & { me: ConfigMe }> {
+  const res = await axiosForBackend({ url: '/api/config', method: 'GET' });
+  return res.data as ConfigResponse & { me: ConfigMe };
+}
+
+/** 当前登录人在配置页上的能力（未登录或接口异常时返回 null） */
+export async function fetchMe(): Promise<ConfigMe | null> {
+  try {
+    const res = await axiosForBackend({ url: '/api/config/me', method: 'GET' });
+    return res.data as ConfigMe;
+  } catch {
+    return null;
+  }
+}
+
+/** 整份保存配置（批量粘贴 / 批量删除在前端改完数组后一起提交） */
+export async function saveConfig(config: DashboardConfig): Promise<ConfigResponse> {
+  const res = await axiosForBackend({ url: '/api/config', method: 'PUT', data: config });
+  return res.data as ConfigResponse;
+}
+
+/** 产线代码 → 产线名称（来自 MES，服务端缓存 10 分钟） */
+export async function fetchLineNames(): Promise<Record<string, string>> {
+  const res = await axiosForBackend({ url: '/api/dashboard/line-names', method: 'GET' });
+  const data = res.data as { names?: Record<string, string> };
+  return data.names ?? {};
+}

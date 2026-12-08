@@ -1,0 +1,580 @@
+.cfg-page {
+  --blue: #004ea2;
+  --text: #4c4948;
+  --muted: #7a8087;
+  --border: #d7e3f2;
+  --surface: #ffffff;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 24px 14px;
+  max-width: 1560px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  font-family: 'Microsoft YaHei', 'PingFang SC', Arial, sans-serif;
+  color: var(--text);
+  font-size: 13px;
+  background: #f4f7fb;
+}
+
+.cfg-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 3px solid var(--blue);
+}
+.cfg-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--blue);
+  letter-spacing: 0.5px;
+}
+.cfg-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cfg-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 18px;
+}
+.cfg-badge--warn {
+  background: #fff4e5;
+  color: #ba7517;
+  border: 1px solid #f2d3a4;
+}
+.cfg-badge--dirty {
+  background: #fdeceb;
+  color: #c63527;
+  border: 1px solid #f3c3bf;
+}
+.cfg-actions {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.cfg-btn {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--blue);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.cfg-btn:hover:not(:disabled) {
+  border-color: var(--blue);
+  background: #f2f7ff;
+}
+.cfg-btn:disabled {
+  color: #b6bec7;
+  cursor: not-allowed;
+  background: #f7f9fc;
+}
+.cfg-btn--primary {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+.cfg-btn--primary:hover:not(:disabled) {
+  background: #0a5fb8;
+  color: #fff;
+}
+.cfg-btn--danger {
+  color: #c63527;
+  border-color: #f3c3bf;
+}
+.cfg-btn--danger:hover:not(:disabled) {
+  background: #fdeceb;
+  border-color: #c63527;
+}
+
+.cfg-banner {
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: #eef5ff;
+  border: 1px solid #cfe1fa;
+  color: #1f4e8c;
+  font-size: 12px;
+}
+.cfg-banner--err {
+  background: #fdeceb;
+  border-color: #f3c3bf;
+  color: #a8281c;
+}
+
+.cfg-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.cfg-tab {
+  position: relative;
+  padding: 9px 18px;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 6px 6px 0 0;
+}
+.cfg-tab:hover {
+  color: var(--blue);
+  background: #eef4fd;
+}
+.cfg-tab.is-active {
+  color: var(--blue);
+  font-weight: 600;
+  background: var(--surface);
+  box-shadow: inset 0 -3px 0 var(--blue);
+}
+.cfg-tab-count {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.cfg-tab.is-active .cfg-tab-count {
+  color: var(--blue);
+}
+
+.cfg-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cfg-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+.cfg-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cfg-search {
+  height: 30px;
+  width: 200px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+  outline: none;
+}
+.cfg-search:focus {
+  border-color: var(--blue);
+}
+
+.cfg-table-wrap {
+  flex: 1 1 auto;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.cfg-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.cfg-table th,
+.cfg-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #edf2f9;
+  text-align: left;
+  font-size: 12px;
+  vertical-align: middle;
+}
+.cfg-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f7fafd;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.cfg-table th.num,
+.cfg-table td.num {
+  text-align: right;
+}
+.cfg-table tr.is-selected td {
+  background: #eff6ff;
+}
+.cfg-col-check {
+  width: 36px;
+  text-align: center;
+}
+.cfg-key {
+  color: var(--blue);
+  font-family: Consolas, monospace;
+}
+.cfg-mono,
+.cfg-input--mono {
+  font-family: Consolas, monospace;
+}
+
+.cfg-input {
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 12px;
+  color: var(--text);
+  font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+}
+.cfg-input:hover {
+  border-color: var(--border);
+  background: #fff;
+}
+.cfg-input:focus {
+  border-color: var(--blue);
+  background: #fff;
+}
+.cfg-input--num {
+  width: 62px;
+  text-align: right;
+}
+.cfg-input--mono {
+  font-family: Consolas, monospace;
+}
+
+.cfg-boards {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.cfg-chip {
+  padding: 1px 7px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: #9aa4b0;
+  font-size: 11px;
+  cursor: pointer;
+  line-height: 16px;
+}
+.cfg-chip.is-on {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+
+.cfg-empty {
+  padding: 40px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.cfg-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.cfg-pager {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cfg-modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 30, 60, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+}
+.cfg-modal {
+  width: min(720px, 92vw);
+  background: #fff;
+  border-radius: 10px;
+  padding: 20px 22px 16px;
+  box-shadow: 0 18px 48px rgba(0, 30, 70, 0.25);
+}
+.cfg-modal-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--blue);
+}
+.cfg-modal-desc {
+  margin: 10px 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.cfg-modal-desc ol {
+  margin: 6px 0;
+  padding-left: 22px;
+  list-style: decimal;
+}
+.cfg-textarea {
+  width: 100%;
+  height: 220px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  resize: vertical;
+  outline: none;
+  box-sizing: border-box;
+}
+.cfg-textarea:focus {
+  border-color: var(--blue);
+}
+.cfg-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.cfg-modal-foot > div {
+  display: flex;
+  gap: 8px;
+}
+
+/* 各 tab 的列宽：避免固定表格把短列拉得过宽、长列挤成省略号 */
+.cfg-table--owner th:nth-child(2) { width: 28%; }
+.cfg-table--owner th:nth-child(3) { width: 32%; }
+.cfg-table--owner th:nth-child(4) { width: 40%; }
+
+.cfg-table--station th:nth-child(2) { width: 26%; }
+.cfg-table--station th:nth-child(3) { width: 26%; }
+.cfg-table--station th:nth-child(4) { width: 48%; }
+
+.cfg-table--craft th:nth-child(2) { width: 11%; }
+.cfg-table--craft th:nth-child(3) { width: 15%; }
+.cfg-table--craft th:nth-child(4) { width: 15%; }
+.cfg-table--craft th:nth-child(5),
+.cfg-table--craft th:nth-child(6) { width: 9%; }
+.cfg-table--craft th:nth-child(7) { width: 8%; }
+.cfg-table--craft th:nth-child(8) { width: 33%; }
+
+.cfg-table--section th:nth-child(2) { width: 22%; }
+.cfg-table--section th:nth-child(3) { width: 46%; }
+.cfg-table--section th:nth-child(4) { width: 32%; }
+
+/* —— 2026-12-08 调整：列宽随列数变化（工序去掉 key 列、负责人改四列） —— */
+.cfg-table--owner th:nth-child(2) { width: 14%; }  /* 项目 */
+.cfg-table--owner th:nth-child(3) { width: 22%; }  /* 零件号 */
+.cfg-table--owner th:nth-child(4) { width: 44%; }  /* 零件描述 */
+.cfg-table--owner th:nth-child(5) { width: 12%; }  /* 负责人 */
+
+.cfg-table--craft th:nth-child(2) { width: 16%; }  /* 工序名称 */
+.cfg-table--craft th:nth-child(3) { width: 17%; }  /* 休息制度 */
+.cfg-table--craft th:nth-child(4),
+.cfg-table--craft th:nth-child(5) { width: 8%; }   /* 红 / 绿 */
+.cfg-table--craft th:nth-child(6) { width: 8%; }   /* 严格上界 */
+.cfg-table--craft th:nth-child(7) { width: 33%; }  /* 看板 */
+
+.cfg-table--section th:nth-child(2) { width: 18%; } /* 车间名称 */
+.cfg-table--section th:nth-child(3) { width: 48%; } /* 包含工序 */
+.cfg-table--section th:nth-child(4) { width: 26%; } /* 出现在看板 */
+
+/* 车间「包含工序」多选 chip 容器 */
+.cfg-chips {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.cfg-chips .cfg-chip {
+  font-size: 11px;
+  padding: 1px 7px;
+}
+
+
+/* 工位维护：产线名称（MES 只读） */
+.cfg-table--station th:nth-child(2) { width: 20%; }  /* 工位代码 */
+.cfg-table--station th:nth-child(3) { width: 20%; }  /* 产线代码 */
+.cfg-table--station th:nth-child(4) { width: 36%; }  /* 产线名称 */
+.cfg-table--station th:nth-child(5) { width: 24%; }  /* 所属工序 */
+.cfg-linename {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 休息制度维护 */
+.cfg-table--rest th:nth-child(2) { width: 24%; }  /* 制度名称 */
+.cfg-table--rest th:nth-child(3) { width: 28%; }  /* 白班休息段 */
+.cfg-table--rest th:nth-child(4) { width: 28%; }  /* 夜班休息段 */
+.cfg-table--rest th:nth-child(5) { width: 20%; }  /* 净工作 */
+.cfg-netmin {
+  font-family: Consolas, monospace;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* 列宽合计留出 36px 复选框列，避免最右列被挤出容器 */
+.cfg-table--station th:nth-child(2) { width: 19%; }
+.cfg-table--station th:nth-child(3) { width: 19%; }
+.cfg-table--station th:nth-child(4) { width: 34%; }
+.cfg-table--station th:nth-child(5) { width: 24%; }
+
+.cfg-table--rest th:nth-child(2) { width: 23%; }
+.cfg-table--rest th:nth-child(3) { width: 27%; }
+.cfg-table--rest th:nth-child(4) { width: 27%; }
+.cfg-table--rest th:nth-child(5) { width: 19%; }
+
+/* 休息制度维护：三列 + 锁定行 */
+.cfg-table--rest th:nth-child(2) { width: 26%; }  /* 制度名称 */
+.cfg-table--rest th:nth-child(3) { width: 56%; }  /* 休息时间段 */
+.cfg-table--rest th:nth-child(4) { width: 14%; }  /* 休息时长 */
+.cfg-locked {
+  color: var(--muted);
+  background: #f7f9fc;
+}
+
+/* 工位维护：五列（含「是否显示」） */
+.cfg-table--station th:nth-child(2) { width: 18%; }  /* 工位代码 */
+.cfg-table--station th:nth-child(3) { width: 18%; }  /* 产线代码 */
+.cfg-table--station th:nth-child(4) { width: 30%; }  /* 产线名称 */
+.cfg-table--station th:nth-child(5) { width: 22%; }  /* 所属工序 */
+.cfg-table--station th:nth-child(6) { width: 10%; }  /* 是否显示 */
+/* 关掉的工位整行淡化 */
+.cfg-table--station .cfg-input.is-off {
+  color: #c63527;
+}
+
+/* 只读标签页：禁止编辑控件交互，但文字仍可选中复制 */
+.cfg-table.is-readonly input,
+.cfg-table.is-readonly select,
+.cfg-table.is-readonly .cfg-chip {
+  pointer-events: none;
+  background: transparent;
+  border-color: transparent;
+}
+.cfg-table.is-readonly .cfg-chip.is-on {
+  background: #eef4fd;
+  color: var(--blue);
+}
+
+/* 标签页上的「只读」标记 */
+.cfg-ro {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #eef4fd;
+  color: #5a7ba6;
+  font-size: 10px;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
+/* 整页拦截 */
+.cfg-denied {
+  --blue: #004ea2;
+  --border: #d7e3f2;
+  --text: #4c4948;
+  --muted: #7a8087;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f4f7fb;
+  font-family: 'Microsoft YaHei', 'PingFang SC', Arial, sans-serif;
+}
+.cfg-denied-card {
+  background: #fff;
+  border: 1px solid var(--border, #d7e3f2);
+  border-radius: 10px;
+  padding: 32px 36px;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 40, 90, 0.08);
+}
+.cfg-denied-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #c63527;
+  margin-bottom: 10px;
+}
+.cfg-denied-text {
+  font-size: 13px;
+  color: #7a8087;
+  max-width: 460px;
+  line-height: 1.8;
+  margin-bottom: 18px;
+}
+.cfg-denied-card .cfg-btn {
+  display: inline-block;
+  line-height: 30px;
+  text-decoration: none;
+}
+
+/* 权限管理页 */
+.cfg-perm-hidden {
+  display: none;
+}
+.cfg-perm {
+  flex: 1 1 auto;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 18px;
+}
+.cfg-perm-note {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.9;
+  margin-bottom: 12px;
+}
+.cfg-role-table {
+  margin-bottom: 12px;
+}
+.cfg-role-table th:nth-child(1) { width: 15%; }
+.cfg-role-table th:nth-child(2) { width: 20%; }
+.cfg-role-table th:nth-child(3) { width: 22%; }
+.cfg-role-table th:nth-child(4) { width: 22%; }
+.cfg-role-table th:nth-child(5) { width: 21%; }
+.cfg-perm-desc {
+  color: var(--muted);
+}
+
+/* 权限管理：底部操作行 */
+.cfg-perm-foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* 权限表列宽（级别列窄一些，避免下拉框拉出一段空白） */
+.cfg-role-table th:nth-child(1) { width: 15%; }
+.cfg-role-table th:nth-child(2) { width: 18%; }
+.cfg-role-table th:nth-child(3) { width: 10%; }
+.cfg-role-table th:nth-child(4) { width: 47%; }
+.cfg-role-table th:nth-child(5) { width: 10%; }
+
+.cfg-denied-id {
+  margin-top: 10px;
+  font-family: Consolas, monospace;
+  font-size: 12px;
+  color: #9aa4b0;
+  user-select: text;
+}

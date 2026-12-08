@@ -88,9 +88,13 @@ const PASS_RULES: Record<string, { red: number; green: number; greenStrict?: boo
 const EPS = 1e-6;
 
 /** 合格率文字颜色；无规则（如跨两套阈值的车间卡）或无可判定产出时为中性灰 */
-function passColor(rate: number | null, craft: string): string {
+function passColor(
+  rate: number | null,
+  craft: string,
+  rules: Record<string, { red: number; green: number; greenStrict?: boolean }> = PASS_RULES,
+): string {
   if (rate === null) return COLORS.muted;
-  const rule = PASS_RULES[craft];
+  const rule = rules[craft];
   if (!rule) return COLORS.muted;
   if (rate < rule.red - EPS) return COLORS.danger;
   if (rate < rule.green - EPS) return COLORS.warn;
@@ -123,7 +127,15 @@ function orderStatusColor(status: string): string {
   return '#7A8087';
 }
 
-function StationCard({ s, onClick }: { s: Station; onClick: (e: React.MouseEvent, s: Station) => void }) {
+function StationCard({
+  s,
+  rules,
+  onClick,
+}: {
+  s: Station;
+  rules: Record<string, { red: number; green: number; greenStrict?: boolean }>;
+  onClick: (e: React.MouseEvent, s: Station) => void;
+}) {
   const [bar, text] = statusColor(s.status);
   return (
     <div className="yf-card" onClick={(e) => onClick(e, s)}>
@@ -143,8 +155,17 @@ function StationCard({ s, onClick }: { s: Station; onClick: (e: React.MouseEvent
       <div className="yf-card-foot">
         <span>工单 {fmt(s.plan)}</span>
         <span>完成 {fmt(s.done)}</span>
-        <span style={{ color: passColor(s.passRate, s.craft) }}>合格率 {pass(s.passRate)}</span>
+        <span style={{ color: passColor(s.passRate, s.craft, rules) }}>合格率 {pass(s.passRate)}</span>
       </div>
+      {/* 卡片最底部靠左：项目：负责人（多项目用 | 分隔，同项目多人用 / 分隔）；无命中时整行不渲染 */}
+      {s.ownerTag && s.ownerTag.length > 0 && (
+        <div
+          className="yf-card-owner"
+          title={s.ownerTag.map((o) => `${o.project}：${o.owner}`).join('  |  ')}
+        >
+          {s.ownerTag.map((o) => `${o.project}：${o.owner}`).join('  |  ')}
+        </div>
+      )}
     </div>
   );
 }
@@ -335,6 +356,10 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   };
 
   const overallColor = data ? statusColor(data.overall.status)[1] : undefined;
+  // 合格率阈值随配置下发；配置未下发时回退到内置规则
+  const rules = data?.rules && Object.keys(data.rules).length > 0 ? data.rules : PASS_RULES;
+  // 明细浮层的「负责人」列：整份明细里只要有任意一条命中就整列显示，否则整列不渲染
+  const hasOwner = !!detail && detail.orders.some((o) => !!o.owner);
   const groups = data?.groups || [];
   const sections = data?.sections || [];
   // 指标卡数量 = 计划/完成 + 整体 + 各工序分组 + 车间汇总
@@ -342,7 +367,15 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   // 首页（带车间卡）固定 6 列：第一行正好排「计划/完成 + 整体完成率 + 4 个车间」，
   // 工序卡随后每行 6 张，标签不会被挤到省略号；
   // 分车间看板没有车间卡，沿用原来的折行规则（装配车间 8 张 → 每行 4 张）
-  const metricCols = sections.length > 0 ? 6 : metricTotal <= 6 ? metricTotal : Math.ceil(metricTotal / 2);
+  // 有车间卡时优先凑满一行：总数 ≤6 就按实际张数铺满（避免右侧留空），否则固定 6 列
+  const metricCols =
+    sections.length > 0
+      ? metricTotal <= 6
+        ? metricTotal
+        : 6
+      : metricTotal <= 6
+        ? metricTotal
+        : Math.ceil(metricTotal / 2);
   // 5 列以上收紧字号，避免「计划 / 完成」这类长数字挤压换行
   const dense = metricCols >= 5;
 
@@ -361,7 +394,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
           color={statusColor(s.status)[1]}
           size={dense ? 24 : undefined}
           sub={`合格率 ${pass(s.passRate)}`}
-          subColor={passColor(s.passRate, s.key)}
+          subColor={passColor(s.passRate, s.key, rules)}
         />,
       );
     });
@@ -374,7 +407,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
           color={statusColor(g.status)[1]}
           size={dense ? 24 : undefined}
           sub={`合格率 ${pass(g.passRate)}`}
-          subColor={passColor(g.passRate, g.key)}
+          subColor={passColor(g.passRate, g.key, rules)}
         />,
       );
     });
@@ -386,7 +419,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
         <div className="yf-group" key={g.key}>
           <div className="yf-group-title">{g.label}</div>
           <div className="yf-grid">
-            {g.stations.map((s) => <StationCard key={s.station} s={s} onClick={openDetail} />)}
+            {g.stations.map((s) => <StationCard key={s.station} s={s} rules={rules} onClick={openDetail} />)}
           </div>
         </div>
       ))}
@@ -428,7 +461,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
             color={overallColor}
             size={dense ? 24 : undefined}
             sub={data ? `合格率 ${pass(data.overall.passRate)}` : undefined}
-            subColor={data ? passColor(data.overall.passRate, 'overall') : undefined}
+            subColor={data ? passColor(data.overall.passRate, 'overall', rules) : undefined}
           />
           {metricNodes}
         </div>
@@ -459,10 +492,10 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
               <div className="yf-detail-summary">
                 工单 {fmt(detail.plan)}　完成 {fmt(detail.done)}　完成率 {pct(detail.rate)}%
                 　可疑品 {fmt(detail.suspect)}　合格率{' '}
-                <span style={{ color: passColor(detail.passRate, detail.craft) }}>{pass(detail.passRate)}</span>
+                <span style={{ color: passColor(detail.passRate, detail.craft, rules) }}>{pass(detail.passRate)}</span>
               </div>
             </div>
-            <table className="yf-detail-table">
+            <table className={`yf-detail-table${hasOwner ? ' has-owner' : ''}`}>
               <thead>
                 <tr>
                   <th>工单号</th>
@@ -474,6 +507,8 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
                   <th className="num">完成率</th>
                   <th className="num">合格率</th>
                   <th>状态</th>
+                  {/* 动态表头：本浮层只要有任意一条工单命中负责人，才显示该列 */}
+                  {hasOwner && <th>负责人</th>}
                 </tr>
               </thead>
               <tbody>
@@ -486,14 +521,19 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
                     <td className="num">{fmt(o.done)}</td>
                     <td className="num">{fmt(o.suspect)}</td>
                     <td className="num">{o.plan > 0 ? `${pct(o.done / o.plan)}%` : '—'}</td>
-                    <td className="num" style={{ color: passColor(orderPassRate(o), detail.craft) }}>
+                    <td className="num" style={{ color: passColor(orderPassRate(o), detail.craft, rules) }}>
                       {pass(orderPassRate(o))}
                     </td>
                     <td style={{ color: orderStatusColor(o.status) }}>{o.status}</td>
+                    {hasOwner && (
+                      <td className="owner" title={o.owner ? `${o.project}：${o.owner}` : ''}>
+                        {o.owner || '—'}
+                      </td>
+                    )}
                   </tr>
                 ))}
                 {detail.orders.length === 0 && (
-                  <tr><td colSpan={9} className="empty">当班暂无计入的工单</td></tr>
+                  <tr><td colSpan={hasOwner ? 10 : 9} className="empty">当班暂无计入的工单</td></tr>
                 )}
               </tbody>
             </table>
