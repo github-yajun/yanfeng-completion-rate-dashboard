@@ -12,24 +12,17 @@ export interface WorkOrderRow {
   /** 该工单可疑品数量 */
   suspect: number;
   status: string;
+  /** 命中的项目；未命中为空串 */
+  project: string;
+  /** 命中的负责人；未命中为空串 */
+  owner: string;
 }
 
 export interface Station {
   station: string;
   line: string;
-  craft:
-    | 'auto'
-    | 'weld'
-    | 'burn'
-    | 'cal'
-    | 'hj'
-    | 'hzj'
-    | 'dhlh'
-    | 'qt'
-    | 'xxcs'
-    | 'zp'
-    | 'zs1'
-    | 'zs2';
+  /** 工序 key，由配置下发（不再限定固定枚举） */
+  craft: string;
   desc: string;
   plan: number;
   done: number;
@@ -41,6 +34,14 @@ export interface Station {
   status: 'ok' | 'warn' | 'danger';
   orders: WorkOrderRow[];
   orderTotal: number;
+  /** 卡片底部「项目：负责人」；空数组表示不渲染该行 */
+  ownerTag: OwnerTagItem[];
+}
+
+/** 工位卡片上的「项目：负责人」条目 */
+export interface OwnerTagItem {
+  project: string;
+  owner: string;
 }
 
 /** 工序分组：烧录 / 标定 / 自动装配线 / 焊接 —— 由后端按看板配置下发 */
@@ -89,6 +90,8 @@ export interface DashboardData {
   groups: StationGroup[];
   /** 车间级汇总卡（仅首页下发，其余看板为空数组） */
   sections: Section[];
+  /** 合格率阈值（按工序 key），由配置下发；缺省时前端回退到内置规则 */
+  rules: Record<string, { red: number; green: number; greenStrict?: boolean }>;
 }
 
 /** 拉取看板实时数据（后端每 60 秒从 MES 抓取并汇总） */

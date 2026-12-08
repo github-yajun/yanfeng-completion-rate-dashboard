@@ -5,6 +5,7 @@ import { PlatformModule } from '@lark-apaas/fullstack-nestjs-core';
 import { GlobalExceptionFilter } from './common/filters/exception.filter';
 import { ViewModule } from './modules/view/view.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { ConfigModule } from './modules/config/config.module';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     PlatformModule.forRoot(),
     // ====== @route-section: business-modules START ======
     DashboardModule,
+    ConfigModule,
     // ====== @route-section: business-modules END ======
 
     // ⚠️ @route-order: last
