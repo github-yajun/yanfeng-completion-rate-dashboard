@@ -27,10 +27,13 @@ type Craft =
   | 'dhlh'
   | 'qt'
   | 'xxcs'
-  | 'zp';
+  | 'zp'
+  // 注塑车间
+  | 'zs1'
+  | 'zs2';
 
 /** 看板标识：all = 全部工序（首页），assembly = 自动装配线 & 焊接，burncal = 烧录 & 标定，zpcj = 装配车间 */
-export type BoardKey = 'all' | 'assembly' | 'burncal' | 'zpcj';
+export type BoardKey = 'all' | 'assembly' | 'burncal' | 'zpcj' | 'zscj';
 
 /** 工位定义：[工位代码, 产线代码]。用数组而非对象，因为装配车间存在同一工位代码挂多条产线的情况（如 ZP010） */
 type StationDef = [station: string, line: string];
@@ -94,7 +97,6 @@ const STATIONS: Record<Craft, StationDef[]> = {
   hj: [
     ['HJ024', 'L03C108B'],
     ['HJ014', 'L03C108A'],
-    ['HJ017', 'L02C108A'],
     ['HJ023', 'L01C108L'],
     ['HJ022', 'L01C108K'],
     ['HJ021', 'L01C108J'],
@@ -154,8 +156,6 @@ const STATIONS: Record<Craft, StationDef[]> = {
     ['EOL093', 'L28C108CV'],
     ['EOL080', 'L28C108CU'],
     ['EOL091', 'L28C108CT'],
-    ['EOL085', 'L28C108CR'],
-    ['EOL086', 'L28C108CQ'],
     ['EOL092', 'L28C108CE'],
     ['EOL002', 'L28C108CB'],
     ['EOL083', 'L28C108BY'],
@@ -247,6 +247,34 @@ const STATIONS: Record<Craft, StationDef[]> = {
     ['ZP013', 'L08C108ZP'],
     ['ZP014', 'L01C108B'],
   ],
+  zs1: [
+    ['HT150T', 'I02C108A'],
+    ['HT190T', 'I04C108A'],
+    ['DE210T', 'I06C108A'],
+    ['FNK_220TA', 'I07C108A'],
+    ['FNK_220TB', 'I07C108C'],
+    ['FNK_220TC', 'I07C108B'],
+    ['FNK_220TD', 'I07C108D'],
+    ['FNK_220TE', 'I07C108E'],
+    ['FNK_220TF', 'I07C108F'],
+    ['EN350T', 'I09C108A'],
+    ['HT450TB', 'I13C108B'],
+    ['HT470TA', 'I14C108A'],
+    ['HT650TC', 'I16C108C'],
+    ['EN650TA', 'I16C108B'],
+    ['EN650TB', 'I16C108A'],
+    ['EN700TA WPX', 'I18C108A'],
+    ['EN700TB WPX', 'I18C108B'],
+    ['HT450TA', 'I13C108A'],
+    ['HT360TA', 'I10C108A'],
+    ['HT300TA', 'I26C108A'],
+    ['HT300TB', 'I26C108B'],
+  ],
+  zs2: [
+    ['EOL085', 'L28C108CR'],
+    ['EOL086', 'L28C108CQ'],
+    ['HJ-017', 'L02C108A'],
+  ],
 };
 
 const CRAFT_LABELS: Record<Craft, string> = {
@@ -260,6 +288,8 @@ const CRAFT_LABELS: Record<Craft, string> = {
   qt: '其他',
   xxcs: '下线测试',
   zp: '总成装配',
+  zs1: '一楼注塑',
+  zs2: '一楼装配',
 };
 
 const group = (key: Craft): GroupDef => ({ key, label: CRAFT_LABELS[key], stations: STATIONS[key] });
@@ -269,7 +299,7 @@ const group = (key: Craft): GroupDef => ({ key, label: CRAFT_LABELS[key], statio
  * 新增一块看板只需在此加一项，前后端无需改结构。
  */
 const BOARDS: Record<BoardKey, { subtitle: string; groups: GroupDef[] }> = {
-  // 首页：全部 10 道工序（烧录 → 标定 → 焊接 → 自动装配线 → 装配车间 6 组），不显示副标题
+  // 首页：全部 12 道工序（烧录 → 标定 → 焊接 → 自动装配线 → 装配车间 6 组 → 注塑车间 2 组），不显示副标题
   all: {
     subtitle: '',
     groups: [
@@ -283,6 +313,8 @@ const BOARDS: Record<BoardKey, { subtitle: string; groups: GroupDef[] }> = {
       group('qt'),
       group('xxcs'),
       group('zp'),
+      group('zs1'),
+      group('zs2'),
     ],
   },
   assembly: {
@@ -298,12 +330,41 @@ const BOARDS: Record<BoardKey, { subtitle: string; groups: GroupDef[] }> = {
     subtitle: '装配车间',
     groups: [group('hj'), group('hzj'), group('dhlh'), group('qt'), group('xxcs'), group('zp')],
   },
+  // 注塑车间：一楼注塑 + 一楼装配，副标题为「注塑车间」
+  zscj: {
+    subtitle: '注塑车间',
+    groups: [group('zs1'), group('zs2')],
+  },
+};
+
+/**
+ * 车间级汇总：把若干工序分组合并成一个「车间」口径的指标卡。
+ * 口径与工序分组一致——计划/完成/可疑品分别求和后再算比率（按完成数加权），
+ * 不是各工序完成率的算术平均。目前只有首页需要车间卡片。
+ */
+interface SectionDef {
+  key: string;
+  label: string;
+  groups: Craft[];
+}
+
+const SECTIONS: Record<BoardKey, SectionDef[]> = {
+  all: [
+    { key: 'zpcj', label: '装配车间', groups: ['hj', 'hzj', 'dhlh', 'qt', 'xxcs', 'zp'] },
+    { key: 'zscj', label: '注塑车间', groups: ['zs1', 'zs2'] },
+    { key: 'assembly', label: 'SMT装配车间', groups: ['auto', 'weld'] },
+    { key: 'burncal', label: '烧录&标定车间', groups: ['burn', 'cal'] },
+  ],
+  assembly: [],
+  burncal: [],
+  zpcj: [],
+  zscj: [],
 };
 
 export const BOARD_KEYS = Object.keys(BOARDS) as BoardKey[];
 
 export function normalizeBoard(v?: string): BoardKey {
-  if (v === 'assembly' || v === 'burncal' || v === 'zpcj') return v;
+  if (v === 'assembly' || v === 'burncal' || v === 'zpcj' || v === 'zscj') return v;
   return 'all';
 }
 
@@ -327,6 +388,41 @@ const DAY_REST = [[0, 15], [135, 150], [270, 300], [495, 510], [705, 720]];
 const NIGHT_REST = [[0, 15], [135, 150], [270, 300], [495, 510], [705, 720]];
 const NET_WORK_MIN = 630;
 
+/**
+ * 休息制度：不同工序的班中休息不同，但**班次窗口本身不变**
+ * （早班 06:30–18:29:59、夜班 18:30–06:29:59，各 720min）。
+ * 差异只影响「净工作时间」与由此算出的基准完成率：
+ *  - standard：两班各 5 段共 90min，净工作 630min（SMT、装配车间、一楼装配均按此）
+ *  - none：注塑车间无休息，净工作 720min（同样时刻基准更高，即进度要求更快）
+ */
+interface RestProfile {
+  day: number[][];
+  night: number[][];
+  netWorkMin: number;
+}
+
+const REST_STANDARD: RestProfile = { day: DAY_REST, night: NIGHT_REST, netWorkMin: NET_WORK_MIN };
+const REST_NONE: RestProfile = { day: [], night: [], netWorkMin: 720 };
+
+/** 按工序指定休息制度；未列出的工序一律「标准」 */
+const CRAFT_REST: Partial<Record<Craft, RestProfile>> = {
+  zs1: REST_NONE, // 一楼注塑：无休息时间
+};
+
+/**
+ * 由「班次已过分钟数」算基准完成率（净工作分钟 ÷ 净工作总时长）。
+ * 休息区间为左闭右开，与 elapsedMin 取交集后累加。
+ */
+function baseOf(elapsedMin: number, night: boolean, rest: RestProfile): number {
+  const rests = night ? rest.night : rest.day;
+  const restMin = rests.reduce(
+    (s, [a, b]) => s + Math.max(0, Math.min(elapsedMin, b) - Math.max(0, a)),
+    0,
+  );
+  const workMin = Math.max(0, elapsedMin - restMin);
+  return workMin / rest.netWorkMin;
+}
+
 // 结果缓存 TTL：多屏/多标签同时观看时只打一次 MES。
 // 装配车间单次需查 144 个产线（约 7 秒），40 秒缓存可让 60 秒轮询稳定复用同一次结果
 const CACHE_MS = 40000;
@@ -337,6 +433,8 @@ interface WorkOrderRow {
   desc: string;
   plan: number;
   done: number;
+  /** 可疑品数量（该工单 suspiciousPartQty） */
+  suspect: number;
   status: string;
 }
 
@@ -509,13 +607,9 @@ export class MesService {
       elapsedMin = Math.max(0, mins);
     }
 
-    const rests = night ? NIGHT_REST : DAY_REST;
-    const restMin = rests.reduce(
-      (s, [a, b]) => s + Math.max(0, Math.min(elapsedMin, b) - Math.max(0, a)),
-      0,
-    );
-    const workMin = Math.max(0, elapsedMin - restMin);
-    const base = workMin / NET_WORK_MIN;
+    // 基准按「标准休息制度」计算（页面上展示的班次基准、整体完成率健康度都用这个口径）；
+    // 注塑等无休息工序在分组/工位层用 baseOf() 单独重算，见 buildDashboard
+    const base = baseOf(elapsedMin, night, REST_STANDARD);
     return { night, start, end, elapsedMin, base };
   }
 
@@ -603,6 +697,7 @@ export class MesService {
       desc: String(r.partName || ''),
       plan: Number(r.qty || 0),
       done: Number(r.completeQty || 0),
+      suspect: Number(r.suspiciousPartQty || 0),
       status: STATUS_TEXT[r.workOrderStatus] || String(r.workOrderStatus ?? ''),
     }));
 
@@ -645,6 +740,13 @@ export class MesService {
     const def = BOARDS[board];
     const win = this.shiftWindow(new Date());
 
+    // 各工序基准：休息制度不同 → 同一时刻基准不同（一楼注塑无休息，净工作 720min，基准更高）
+    const baseByCraft = new Map<Craft, number>();
+    def.groups.forEach((g) => {
+      baseByCraft.set(g.key, baseOf(win.elapsedMin, win.night, CRAFT_REST[g.key] || REST_STANDARD));
+    });
+    const baseOfCraft = (k: Craft) => baseByCraft.get(k) ?? win.base;
+
     // 拍平成待查询工位列表，按批次并发（每批 6 个），避免 MES 服务端限流
     // 拍平成待查询工位列表；装配车间同一工位代码可能挂多条产线，故用「工位|产线」做聚合键
     const targets = def.groups.flatMap((g) =>
@@ -660,7 +762,7 @@ export class MesService {
       const batch = targets.slice(i, i + BATCH);
       const rows = await Promise.all(
         batch.map((t) =>
-          this.queryStation(t.station, t.line, t.group as Craft, win).catch((e: any) => {
+          this.queryStation(t.station, t.line, t.group, { ...win, base: baseOfCraft(t.group) }).catch((e: any) => {
             this.logger.warn(`工位 ${t.station} 查询失败: ${e.message}`);
             return null;
           }),
@@ -695,7 +797,8 @@ export class MesService {
           // 合格率按完成数加权（可疑品合计 ÷ 完成合计），不是各工位合格率的平均数
           suspect: s.suspect,
           passRate: passRateOf(s.suspect, s.done),
-          status: healthStatus(rate, win.base),
+          status: healthStatus(rate, baseOfCraft(g.key)),
+          base: baseOfCraft(g.key),
           stations,
         };
       })
@@ -704,6 +807,32 @@ export class MesService {
     const allStations = [...agg.values()];
     const all = sum(allStations);
     const overallRate = rateOf(all);
+
+    // 车间汇总：只统计当班有数据的工序分组，全空的车间卡片不渲染
+    const sections = (SECTIONS[board] || [])
+      .map((sec) => {
+        const picked = groups.filter((g) => sec.groups.includes(g.key as Craft));
+        const t = sum(picked as unknown as StationAgg[]);
+        const rate = rateOf(t);
+        // 车间基准按成员工序的计划数加权：注塑车间含「无休息」的一楼注塑与「标准」的一楼装配，
+        // 直接取某一条都不对，按 plan 加权后约等于占比最大的那一道工序
+        const planSum = picked.reduce((s, g) => s + g.plan, 0);
+        const secBase =
+          planSum > 0
+            ? picked.reduce((s, g) => s + g.plan * (g.base ?? win.base), 0) / planSum
+            : win.base;
+        return {
+          key: sec.key,
+          label: sec.label,
+          plan: t.plan,
+          done: t.done,
+          rate,
+          suspect: t.suspect,
+          passRate: passRateOf(t.suspect, t.done),
+          status: healthStatus(rate, secBase),
+        };
+      })
+      .filter((sec) => sec.plan > 0 || sec.done > 0);
 
     // 北京时间展示
     const bj = new Date(Date.now() + 8 * 60 * 60 * 1000);
@@ -727,6 +856,7 @@ export class MesService {
         status: healthStatus(overallRate, win.base),
       },
       groups,
+      sections,
     };
   }
 }

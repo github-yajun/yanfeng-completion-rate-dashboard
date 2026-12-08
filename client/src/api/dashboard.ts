@@ -1,7 +1,7 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 
 /** 看板标识：all = 全部工序（首页），assembly = 自动装配线 & 焊接，burncal = 烧录 & 标定，zpcj = 装配车间 */
-export type BoardKey = 'all' | 'assembly' | 'burncal' | 'zpcj';
+export type BoardKey = 'all' | 'assembly' | 'burncal' | 'zpcj' | 'zscj';
 
 export interface WorkOrderRow {
   no: string;
@@ -9,6 +9,8 @@ export interface WorkOrderRow {
   desc: string;
   plan: number;
   done: number;
+  /** 该工单可疑品数量 */
+  suspect: number;
   status: string;
 }
 
@@ -25,7 +27,9 @@ export interface Station {
     | 'dhlh'
     | 'qt'
     | 'xxcs'
-    | 'zp';
+    | 'zp'
+    | 'zs1'
+    | 'zs2';
   desc: string;
   plan: number;
   done: number;
@@ -52,6 +56,21 @@ export interface StationGroup {
   stations: Station[];
 }
 
+/**
+ * 车间级汇总：把若干工序分组合并成一个「车间」口径。
+ * 计划/完成/可疑品分别求和后再算比率（按完成数加权），不是各工序完成率的算术平均。
+ */
+export interface Section {
+  key: string;
+  label: string;
+  plan: number;
+  done: number;
+  rate: number;
+  suspect: number;
+  passRate: number | null;
+  status: 'ok' | 'warn' | 'danger';
+}
+
 export interface DashboardData {
   board: BoardKey;
   subtitle: string;
@@ -68,6 +87,8 @@ export interface DashboardData {
     status: string;
   };
   groups: StationGroup[];
+  /** 车间级汇总卡（仅首页下发，其余看板为空数组） */
+  sections: Section[];
 }
 
 /** 拉取看板实时数据（后端每 60 秒从 MES 抓取并汇总） */

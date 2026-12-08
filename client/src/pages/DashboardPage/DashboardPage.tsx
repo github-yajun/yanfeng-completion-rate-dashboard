@@ -1,5 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { fetchDashboard, type BoardKey, type DashboardData, type Station } from '@client/src/api/dashboard';
+import {
+  fetchDashboard,
+  type BoardKey,
+  type DashboardData,
+  type Station,
+} from '@client/src/api/dashboard';
 
 const LOGO = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket_aadlcaurlichq/1883475102139603.png';
 const PATTERN = '/spark/app/app_17k6t7t412g/runtime/api/v1/storage/object/bucket_aadlcaurlichq/1883475113946132.png';
@@ -19,6 +24,7 @@ const BOARDS: { key: BoardKey; subtitle: string }[] = [
   { key: 'assembly', subtitle: '自动装配线 & 焊接' },
   { key: 'burncal', subtitle: '烧录 & 标定' },
   { key: 'zpcj', subtitle: '装配车间' },
+  { key: 'zscj', subtitle: '注塑车间' },
 ];
 
 const COLORS = {
@@ -38,9 +44,14 @@ const COLORS = {
  *  - 焊接：<95% 红；95% ~ <98% 黄；≥98% 绿
  *  - 自动装配线：<80% 红；80% ~ <90% 黄；≥90% 绿
  *  - 装配车间（灯板焊接 / 化妆镜 / 点亮老化 / 其他 / 下线测试 / 总成装配）：<95% 红；95% ~ <98% 黄；≥98% 绿
+ *  - 一楼注塑：<80% 红；80% ~ <90% 黄；≥90% 绿
+ *  - 一楼装配：<95% 红；95% ~ <98% 黄；≥98% 绿
+ *  - 整体合格率（所有看板）、SMT装配车间：统一按 <95% 红；95% ~ <98% 黄；≥98% 绿
  * 边界说明：按「低于 X 为红」的字面口径，恰好等于 X 时归入黄色区间（即 >= X）。
  */
 const PASS_RULES: Record<string, { red: number; green: number }> = {
+  // 整体完成率卡下的合格率：跨多工序，统一用 95/98 这一档
+  overall: { red: 0.95, green: 0.98 },
   burn: { red: 0.99, green: 1.0 },
   cal: { red: 0.99, green: 1.0 },
   weld: { red: 0.95, green: 0.98 },
@@ -51,11 +62,29 @@ const PASS_RULES: Record<string, { red: number; green: number }> = {
   qt: { red: 0.95, green: 0.98 },
   xxcs: { red: 0.95, green: 0.98 },
   zp: { red: 0.95, green: 0.98 },
+  // 一楼注塑按注塑车间的口径：<80% 红、80%~<90% 黄、>=90% 绿（其余工序一律 95/98）
+  zs1: { red: 0.8, green: 0.9 },
+  zs2: { red: 0.95, green: 0.98 },
+  // 车间级汇总卡：优先按用户指定口径着色。
+  // SMT装配车间按 95/98（含焊接 0.95/0.98 与自动装配线 0.80/0.90，用户指定统一用 95/98）；
+  // 装配车间（0.95/0.98）、烧录&标定（0.99/1.0）各自统一；
+  // 注塑车间含一楼注塑（0.80/0.90）与一楼装配（0.95/0.98），两套规则无法合并 → 仍为中性灰。
+  assembly: { red: 0.95, green: 0.98 },
+  zpcj: { red: 0.95, green: 0.98 },
+  burncal: { red: 0.99, green: 1.0 },
 };
+
+/**
+ * 指标卡排序规则：
+ *  - 「计划 / 完成」「整体完成率」两张固定前置卡永远排最左，不参与排序；
+ *  - 车间级汇总卡一段、工序卡一段，段内各自按完成率升序（低在前，问题优先暴露），
+ *    与工位卡片「组内按完成率升序」的口径一致；完成率相同则保持后端下发顺序。
+ * 因此每次刷新（60 秒）卡片位置都可能变化，这是预期行为。
+ */
 
 const EPS = 1e-6;
 
-/** 合格率文字颜色；无规则（如整体合格率跨多工序）或无可判定产出时为中性灰 */
+/** 合格率文字颜色；无规则（如跨两套阈值的车间卡）或无可判定产出时为中性灰 */
 function passColor(rate: number | null, craft: string): string {
   if (rate === null) return COLORS.muted;
   const rule = PASS_RULES[craft];
@@ -75,6 +104,12 @@ const fmt = (n: number) => n.toLocaleString('en-US');
 const pct = (r: number) => (r * 100).toFixed(1);
 /** 合格率：null（完成数为 0）显示「—」 */
 const pass = (r: number | null) => (r === null ? '—' : `${pct(r)}%`);
+
+/** 单条工单合格率 = 1 - 可疑品数 / 完成数，口径与工位级一致 */
+function orderPassRate(o: { done: number; suspect: number }): number | null {
+  if (!o.done || o.done <= 0) return null;
+  return Math.max(0, Math.min(1, 1 - o.suspect / o.done));
+}
 
 function orderStatusColor(status: string): string {
   if (status === '已完成') return COLORS.ok;
@@ -109,6 +144,7 @@ function StationCard({ s, onClick }: { s: Station; onClick: (e: React.MouseEvent
   );
 }
 
+/** 指标卡：左侧色条统一用品牌原色（不做分级淡化） */
 function Metric({
   label,
   value,
@@ -295,12 +331,49 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
 
   const overallColor = data ? statusColor(data.overall.status)[1] : undefined;
   const groups = data?.groups || [];
-  // 指标卡数量 = 整体 + 各工序分组 + 计划/完成
-  const metricTotal = Math.max(1, groups.length + 2);
-  // 超过 6 张时折成两行（装配车间 6 个分组 → 8 张卡 → 每行 4 张）
-  const metricCols = metricTotal <= 6 ? metricTotal : Math.ceil(metricTotal / 2);
-  // 5 列以上（首页四工序）收紧字号，避免「计划 / 完成」这类长数字挤压换行
+  const sections = data?.sections || [];
+  // 指标卡数量 = 计划/完成 + 整体 + 各工序分组 + 车间汇总
+  const metricTotal = Math.max(1, groups.length + sections.length + 2);
+  // 首页（带车间卡）固定 6 列：第一行正好排「计划/完成 + 整体完成率 + 4 个车间」，
+  // 工序卡随后每行 6 张，标签不会被挤到省略号；
+  // 分车间看板没有车间卡，沿用原来的折行规则（装配车间 8 张 → 每行 4 张）
+  const metricCols = sections.length > 0 ? 6 : metricTotal <= 6 ? metricTotal : Math.ceil(metricTotal / 2);
+  // 5 列以上收紧字号，避免「计划 / 完成」这类长数字挤压换行
   const dense = metricCols >= 5;
+
+  // 指标卡节点：固定前置卡（计划/完成、整体）→ 车间卡（按完成率升序）→ 工序卡（按完成率升序）
+  // 注意：只对指标卡排序，不动下方滚动区里分组与工位卡片的顺序
+  const sortedSections = [...sections].sort((a, b) => a.rate - b.rate);
+  const sortedGroups = [...groups].sort((a, b) => a.rate - b.rate);
+  const metricNodes: React.ReactNode[] = [];
+  if (data) {
+    sortedSections.forEach((s) => {
+      metricNodes.push(
+        <Metric
+          key={`s-${s.key}`}
+          label={`${s.label}完成率`}
+          value={`${pct(s.rate)}%`}
+          color={statusColor(s.status)[1]}
+          size={dense ? 24 : undefined}
+          sub={`合格率 ${pass(s.passRate)}`}
+          subColor={passColor(s.passRate, s.key)}
+        />,
+      );
+    });
+    sortedGroups.forEach((g) => {
+      metricNodes.push(
+        <Metric
+          key={`g-${g.key}`}
+          label={`${g.label}完成率`}
+          value={`${pct(g.rate)}%`}
+          color={statusColor(g.status)[1]}
+          size={dense ? 24 : undefined}
+          sub={`合格率 ${pass(g.passRate)}`}
+          subColor={passColor(g.passRate, g.key)}
+        />,
+      );
+    });
+  }
 
   const groupNodes = data ? (
     <>
@@ -350,19 +423,9 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
             color={overallColor}
             size={dense ? 24 : undefined}
             sub={data ? `合格率 ${pass(data.overall.passRate)}` : undefined}
+            subColor={data ? passColor(data.overall.passRate, 'overall') : undefined}
           />
-          {data &&
-            groups.map((g) => (
-              <Metric
-                key={g.key}
-                label={`${g.label}完成率`}
-                value={`${pct(g.rate)}%`}
-                color={statusColor(g.status)[1]}
-                size={dense ? 24 : undefined}
-                sub={`合格率 ${pass(g.passRate)}`}
-                subColor={passColor(g.passRate, g.key)}
-              />
-            ))}
+          {metricNodes}
         </div>
       </div>
 
@@ -402,6 +465,9 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
                   <th>零件描述</th>
                   <th className="num">计划</th>
                   <th className="num">完成</th>
+                  <th className="num">可疑</th>
+                  <th className="num">完成率</th>
+                  <th className="num">合格率</th>
                   <th>状态</th>
                 </tr>
               </thead>
@@ -413,11 +479,16 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
                     <td className="desc" title={o.desc}>{o.desc}</td>
                     <td className="num">{fmt(o.plan)}</td>
                     <td className="num">{fmt(o.done)}</td>
+                    <td className="num">{fmt(o.suspect)}</td>
+                    <td className="num">{o.plan > 0 ? `${pct(o.done / o.plan)}%` : '—'}</td>
+                    <td className="num" style={{ color: passColor(orderPassRate(o), detail.craft) }}>
+                      {pass(orderPassRate(o))}
+                    </td>
                     <td style={{ color: orderStatusColor(o.status) }}>{o.status}</td>
                   </tr>
                 ))}
                 {detail.orders.length === 0 && (
-                  <tr><td colSpan={6} className="empty">当班暂无计入的工单</td></tr>
+                  <tr><td colSpan={9} className="empty">当班暂无计入的工单</td></tr>
                 )}
               </tbody>
             </table>
