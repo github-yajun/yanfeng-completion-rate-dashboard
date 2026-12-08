@@ -25,6 +25,7 @@ export class ConfigService {
   private cache: { at: number; config: DashboardConfig } | null = null;
   private tableReady = false;
   private unavailable = false;
+  private unavailableAt = 0;
   private lastError = '';
   private lastUpdatedAt: string | null = null;
 
@@ -33,8 +34,15 @@ export class ConfigService {
   /** 建表（幂等）。失败只尝试一次，避免每个请求都撞库 */
   private async ensureTable(): Promise<boolean> {
     if (this.tableReady) return true;
-    if (!this.db || this.unavailable) return false;
+    if (!this.db) return false;
+    // 失败后 60 秒再试一次，方便在数据面板建完表后无需重启即生效
+    if (this.unavailable && Date.now() - this.unavailableAt < 60000) return false;
     try {
+      // 先看表在不在：平台运行环境通常禁用 DDL，直接 CREATE 会白白失败
+      if (await this.tableExists()) {
+        this.tableReady = true;
+        return true;
+      }
       await this.db.execute(
         sql`CREATE TABLE IF NOT EXISTS dashboard_config (
           id varchar(64) PRIMARY KEY,
@@ -46,9 +54,23 @@ export class ConfigService {
       return true;
     } catch (e: any) {
       this.unavailable = true;
+      this.unavailableAt = Date.now();
       this.lastError = e?.message ?? String(e);
       this.logger.warn(`配置表不可用，回退到内置默认配置：${this.lastError}`);
       return false;
+    }
+  }
+
+  /** 探测表是否已存在（SELECT 1 比 DDL 安全，平台一般禁运行时建表） */
+  private async tableExists(): Promise<boolean> {
+    try {
+      await this.db.execute(sql`SELECT 1 FROM dashboard_config LIMIT 1`);
+      return true;
+    } catch (e: any) {
+      const msg = String(e?.message ?? e);
+      // 表不存在 → 可以尝试建；其它错误（权限、连接）直接判定不可用
+      if (/does not exist|not exist|undefined table|42P01/i.test(msg)) return false;
+      throw e;
     }
   }
 
@@ -118,7 +140,7 @@ export class ConfigService {
         updatedAt: null,
         message: local
           ? '本地预览模式：数据库未连接，配置改动只保存在本机，不会影响线上'
-          : `配置存储不可用（${this.lastError.slice(0, 160)}），当前展示内置默认配置`,
+          : `配置存储不可用：请先在妙搭「数据」面板新建 dashboard_config 表（id varchar 主键 / payload jsonb / updated_at timestamptz），当前展示内置默认配置（${this.lastError.slice(0, 120)}）`,
       };
     }
     try {
