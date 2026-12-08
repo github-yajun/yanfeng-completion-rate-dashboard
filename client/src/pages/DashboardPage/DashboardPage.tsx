@@ -40,20 +40,22 @@ const COLORS = {
 
 /**
  * 合格率着色阈值（按工序分别设定，单位：比率）：
- *  - 烧录 / 标定：<99% 红；99% ~ <100% 黄；=100% 绿
+ *  - 烧录 / 标定：<98.0% 红；98.0% ~ 99.0%（含 99.0%）黄；>99.0% 绿
  *  - 焊接：<95% 红；95% ~ <98% 黄；≥98% 绿
  *  - 自动装配线：<80% 红；80% ~ <90% 黄；≥90% 绿
  *  - 装配车间（灯板焊接 / 化妆镜 / 点亮老化 / 其他 / 下线测试 / 总成装配）：<95% 红；95% ~ <98% 黄；≥98% 绿
  *  - 一楼注塑：<80% 红；80% ~ <90% 黄；≥90% 绿
  *  - 一楼装配：<95% 红；95% ~ <98% 黄；≥98% 绿
  *  - 整体合格率（所有看板）、SMT装配车间：统一按 <95% 红；95% ~ <98% 黄；≥98% 绿
- * 边界说明：按「低于 X 为红」的字面口径，恰好等于 X 时归入黄色区间（即 >= X）。
+ * 边界说明：按「低于 X 为红」的字面口径，恰好等于 X 时归入黄色区间（即 >= X）；
+ * 绿色边界同理按字面处理——烧录/标定写的是「大于 99.0% 为绿」，故 99.0% 本身仍算黄（greenStrict）。
  */
-const PASS_RULES: Record<string, { red: number; green: number }> = {
+const PASS_RULES: Record<string, { red: number; green: number; greenStrict?: boolean }> = {
   // 整体完成率卡下的合格率：跨多工序，统一用 95/98 这一档
   overall: { red: 0.95, green: 0.98 },
-  burn: { red: 0.99, green: 1.0 },
-  cal: { red: 0.99, green: 1.0 },
+  // 烧录 / 标定：98.0% 红、98.0%~99.0% 黄、>99.0% 绿（99.0% 本身归黄）
+  burn: { red: 0.98, green: 0.99, greenStrict: true },
+  cal: { red: 0.98, green: 0.99, greenStrict: true },
   weld: { red: 0.95, green: 0.98 },
   auto: { red: 0.8, green: 0.9 },
   hj: { red: 0.95, green: 0.98 },
@@ -67,11 +69,12 @@ const PASS_RULES: Record<string, { red: number; green: number }> = {
   zs2: { red: 0.95, green: 0.98 },
   // 车间级汇总卡：优先按用户指定口径着色。
   // SMT装配车间按 95/98（含焊接 0.95/0.98 与自动装配线 0.80/0.90，用户指定统一用 95/98）；
-  // 装配车间（0.95/0.98）、烧录&标定（0.99/1.0）各自统一；
+  // 装配车间（0.95/0.98）统一；
+  // 烧录&标定车间只有烧录+标定两个成员、两者阈值一致，故沿用 98/99（含严格上界）；
   // 注塑车间含一楼注塑（0.80/0.90）与一楼装配（0.95/0.98），两套规则无法合并 → 仍为中性灰。
   assembly: { red: 0.95, green: 0.98 },
   zpcj: { red: 0.95, green: 0.98 },
-  burncal: { red: 0.99, green: 1.0 },
+  burncal: { red: 0.98, green: 0.99, greenStrict: true },
 };
 
 /**
@@ -91,6 +94,8 @@ function passColor(rate: number | null, craft: string): string {
   if (!rule) return COLORS.muted;
   if (rate < rule.red - EPS) return COLORS.danger;
   if (rate < rule.green - EPS) return COLORS.warn;
+  // 严格边界：用户表述为「大于 X 为绿」时，恰好等于 X 仍归黄（目前仅烧录 / 标定）
+  if (rule.greenStrict && rate <= rule.green + EPS) return COLORS.warn;
   return COLORS.ok;
 }
 
@@ -102,8 +107,8 @@ function statusColor(status: string): [string, string] {
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 const pct = (r: number) => (r * 100).toFixed(1);
-/** 合格率：null（完成数为 0）显示「—」 */
-const pass = (r: number | null) => (r === null ? '—' : `${pct(r)}%`);
+/** 合格率：null（完成数为 0）显示「—」；统一保留 2 位小数，便于分辨 98.99% / 99.00% / 99.01% 这类窄带边界 */
+const pass = (r: number | null) => (r === null ? '—' : `${(r * 100).toFixed(2)}%`);
 
 /** 单条工单合格率 = 1 - 可疑品数 / 完成数，口径与工位级一致 */
 function orderPassRate(o: { done: number; suspect: number }): number | null {
