@@ -66,7 +66,7 @@ export class ConfigPermissionService {
       return { userId, userName: null, level: 'manage', caps: adminCaps(), source: 'bootstrap' };
     }
 
-    // 2) 首次认领：名单为空时，第一个进来的人成为管理员
+    // 2) 名单为空：视为尚未初始化，第一个进来的人成为管理员
     if (!members.length) {
       try {
         await this.claimFirstAdmin(userId);
@@ -80,13 +80,25 @@ export class ConfigPermissionService {
           message: '你是第一位打开配置页的人，已自动成为管理员，可在「权限管理」里添加其他维护人员',
         };
       } catch (e: any) {
-        this.logger.warn(`首次认领失败: ${e?.message ?? e}`);
+        // 写库失败也不能把人挡在门外：本次先按管理员放行，并在页面提示持久化失败
+        this.logger.error(`首次认领写库失败: ${e?.message ?? e}`);
+        return {
+          userId,
+          userName: null,
+          level: 'manage',
+          caps: adminCaps(),
+          source: 'bootstrap',
+          message: `名单为空，但管理员初始化写入失败（${String(e?.message ?? e).slice(0, 80)}），本次先按管理员放行；请检查配置存储`,
+        };
       }
     }
 
     // 3) 白名单匹配
     const me = members.find((m) => String(m.userId).trim() === userId);
     if (!me) {
+      this.logger.warn(
+        `配置页拒绝 ${userId}，当前名单：${members.map((m) => `${m.userId}/${m.level}`).join('、') || '(空)'}`,
+      );
       return {
         userId,
         userName: null,
