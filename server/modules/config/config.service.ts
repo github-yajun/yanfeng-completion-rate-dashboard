@@ -12,7 +12,8 @@ import { DEFAULT_DASHBOARD_CONFIG } from './dashboard.defaults';
 
 /** 单行表：id 固定为 dashboard，整份配置存 jsonb */
 const TABLE = 'dashboard_config';
-const ROW_ID = 'dashboard';
+// 表由平台设计器创建，主键是 uuid 类型；用固定 UUID 作为单行配置的主键
+const ROW_ID = '00000000-0000-0000-0000-000000000001';
 /** 本地预览专用落盘文件：仅在非 production 且数据库不可用时使用，保证能完整试操作 */
 const LOCAL_FILE = '.cache/dashboard-config.json';
 
