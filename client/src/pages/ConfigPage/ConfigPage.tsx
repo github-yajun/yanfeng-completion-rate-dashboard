@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 
-import { fetchConfig, fetchLineNames, fetchMe, saveConfig } from '../../api/config';
+import { fetchConfig, fetchLineNames, fetchMe, lookupMembers, saveConfig } from '../../api/config';
 import {
   CONFIG_TABS,
   LEVEL_LABELS,
@@ -150,6 +150,28 @@ export default function ConfigPage() {
   const [lineNames, setLineNames] = useState<Record<string, string>>({});
   const [me, setMe] = useState<ConfigMe | null>(null);
   const [denied, setDenied] = useState(false);
+  const [lookupQ, setLookupQ] = useState('');
+  const [lookupList, setLookupList] = useState<
+    { userId: string; name: string; email: string; department: string }[]
+  >([]);
+  const [lookupMsg, setLookupMsg] = useState('');
+  const [looking, setLooking] = useState(false);
+  const doLookup = async () => {
+    const q = lookupQ.trim();
+    if (!q) return;
+    setLooking(true);
+    setLookupMsg('');
+    try {
+      const list = await lookupMembers(q);
+      setLookupList(list);
+      if (!list.length) setLookupMsg('没找到匹配的人，试试完整邮箱或姓名');
+    } catch (e: any) {
+      setLookupList([]);
+      setLookupMsg(e?.response?.data?.message ?? e?.message ?? '查询失败');
+    } finally {
+      setLooking(false);
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -557,6 +579,50 @@ export default function ConfigPage() {
           <div className="cfg-perm-note">
             名单存在应用自己的配置表里，不依赖平台角色服务。级别决定读写：<b>可阅读</b> = 只读；
             <b>可编辑</b> = 可改；<b>可管理</b> = 可改并可维护本页名单。「可访问标签页」没勾的页对该成员完全隐藏。
+          </div>
+          <div className="cfg-lookup">
+            <input
+              className="cfg-input cfg-lookup-input"
+              placeholder="输入飞书邮箱或姓名，如 wei.jiang12@yanfeng.com"
+              value={lookupQ}
+              onChange={(e) => setLookupQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void doLookup();
+              }}
+            />
+            <button type="button" className="cfg-btn" onClick={() => void doLookup()} disabled={looking}>
+              {looking ? '查询中…' : '查人'}
+            </button>
+            {lookupList.length > 0 && (
+              <div className="cfg-lookup-res">
+                {lookupList.map((u) => (
+                  <button
+                    key={u.userId}
+                    type="button"
+                    className="cfg-lookup-item"
+                    title={`${u.email}　${u.department}　ID: ${u.userId}`}
+                    onClick={() => {
+                      patch((d) => {
+                        if (d.permissions.members.some((m) => m.userId === u.userId)) return;
+                        d.permissions.members.push({
+                          userId: u.userId,
+                          name: u.name || u.email,
+                          level: 'read',
+                          tabs: ['section'],
+                        });
+                      });
+                      setLookupList([]);
+                      setLookupQ('');
+                    }}
+                  >
+                    <b>{u.name || u.email}</b>
+                    <span>{u.email}</span>
+                    <i>+ 添加</i>
+                  </button>
+                ))}
+              </div>
+            )}
+            {lookupMsg && <div className="cfg-lookup-msg">{lookupMsg}</div>}
           </div>
           <table className="cfg-table cfg-role-table">
             <thead>

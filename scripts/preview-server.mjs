@@ -128,6 +128,16 @@ const server = createServer(async (req, res) => {
   // 接口：兼容带不带基路径两种写法
   const apiPath = path.startsWith(BASE) ? path.slice(BASE.length) : path;
 
+  if (apiPath === '/api/config/lookup') {
+    const q = new URL(req.url, 'http://x').searchParams.get('q') || '';
+    return sendJson(res, 200, {
+      list: [
+        { userId: '1798918340932666', name: '蒋伟', email: q || 'wei.jiang12@yanfeng.com', department: '延锋-制造部' },
+        { userId: '1798918340932777', name: '李工', email: 'li.gong01@yanfeng.com', department: '延锋-装配车间' },
+      ],
+    });
+  }
+
   if (apiPath === '/api/config/me') {
     return sendJson(res, 200, previewMe(req));
   }

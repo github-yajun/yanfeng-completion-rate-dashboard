@@ -31,3 +31,15 @@ export async function fetchLineNames(): Promise<Record<string, string>> {
   const data = res.data as { names?: Record<string, string> };
   return data.names ?? {};
 }
+
+/** 按邮箱 / 姓名查人（仅管理员可用），返回可直接加入白名单的 userId */
+export async function lookupMembers(query: string): Promise<
+  { userId: string; name: string; email: string; department: string }[]
+> {
+  const res = await axiosForBackend({
+    url: '/api/config/lookup',
+    method: 'GET',
+    params: { q: query },
+  });
+  return (res.data as any)?.list ?? [];
+}

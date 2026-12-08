@@ -1,5 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { RequestContextService } from '@lark-apaas/fullstack-nestjs-core';
+import { AuthorizationSDK } from '@lark-apaas/nestjs-authzpaas';
 
 import {
   CONFIG_TABS,
@@ -26,7 +27,33 @@ export class ConfigPermissionService {
   constructor(
     @Optional() private readonly ctx: RequestContextService,
     private readonly config: ConfigService,
+    @Optional() private readonly authz: AuthorizationSDK,
   ) {}
+
+  /**
+   * 按邮箱 / 姓名查人：借平台通讯录搜索能力，直接返回可写进白名单的妙搭 userId，
+   * 管理员不必再让对方去页面上抄 ID。
+   */
+  async lookup(
+    query: string,
+  ): Promise<{ userId: string; name: string; email: string; department: string }[]> {
+    const q = String(query || '').trim();
+    if (!q) return [];
+    if (!this.authz) throw new Error('平台通讯录能力未接入');
+    const res: any = await this.authz.search.search({ query: q });
+    const items: any[] = res?.result?.userResult?.items ?? [];
+    const i18n = (v: any) =>
+      typeof v === 'string' ? v : (v?.zh_cn ?? v?.en_us ?? v?.ja_jp ?? '');
+    return items
+      .map((u) => ({
+        userId: String(u?.miaodaUserID ?? u?.userID ?? ''),
+        name: i18n(u?.name),
+        email: u?.email ?? '',
+        department: i18n(u?.department?.name),
+      }))
+      .filter((u) => u.userId)
+      .slice(0, 8);
+  }
 
   /** 当前登录用户 userId（平台在请求上下文里注入） */
   currentUserId(): string | null {

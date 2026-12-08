@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Put } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Put, Query } from '@nestjs/common';
 
 import { hasAnyRead, hasAnyWrite } from '../../../shared/config-permission';
 import type { DashboardConfig } from '../../../shared/dashboard-config';
@@ -16,6 +16,18 @@ export class ConfigController {
   @Get('me')
   async me() {
     return this.perm.resolve();
+  }
+
+  /** 按邮箱 / 姓名查人（仅「可管理」级别可用），返回可直接加入白名单的 userId */
+  @Get('lookup')
+  async lookup(@Query('q') q: string) {
+    const me = await this.perm.resolve();
+    if (!me.caps.canManage) throw new ForbiddenException('只有可管理级别可以查询人员');
+    try {
+      return { list: await this.perm.lookup(q) };
+    } catch (e: any) {
+      throw new ForbiddenException(`查询失败：${String(e?.message ?? e).slice(0, 120)}`);
+    }
   }
 
   /** 读取整份配置；没有任何标签页权限时整页拦截 */
