@@ -7,7 +7,7 @@ import {
   hasAnyWrite,
   type ConfigLevel,
   type ConfigMe,
-  type RolePerm,
+  type MemberPerm,
 } from '../../../../shared/config-permission';
 import type {
   BoardKey,
@@ -555,30 +555,30 @@ export default function ConfigPage() {
       {isPerm && (
         <div className="cfg-perm">
           <div className="cfg-perm-note">
-            级别决定读写：<b>可阅读</b> = 只读；<b>可编辑</b> = 可改；<b>可管理</b> = 可改并可维护本页权限。
-            「可访问标签页」没勾的标签页，对该角色完全隐藏。成员仍在「妙搭控制台 → 应用 → 权限管理」里加入对应角色。
+            名单存在应用自己的配置表里，不依赖平台角色服务。级别决定读写：<b>可阅读</b> = 只读；
+            <b>可编辑</b> = 可改；<b>可管理</b> = 可改并可维护本页名单。「可访问标签页」没勾的页对该成员完全隐藏。
           </div>
           <table className="cfg-table cfg-role-table">
             <thead>
               <tr>
-                <th>角色 ID</th>
-                <th>角色名称</th>
+                <th>用户 ID</th>
+                <th>姓名 / 备注</th>
                 <th>级别</th>
                 <th>可访问标签页</th>
                 <th>操作</th>
               </tr>
             </thead>
             <tbody>
-              {(config?.permissions?.roles ?? []).map((r, i) => (
-                <tr key={r.bizID}>
+              {(config?.permissions?.members ?? []).map((m, i) => (
+                <tr key={m.userId + i}>
                   <td>
                     <input
                       className="cfg-input cfg-input--mono"
-                      value={r.bizID}
-                      disabled={r.builtin}
+                      value={m.userId}
+                      placeholder="如 7281570041630392348"
                       onChange={(e) =>
                         patch((d) => {
-                          d.permissions.roles[i].bizID = e.target.value;
+                          d.permissions.members[i].userId = e.target.value;
                         })
                       }
                     />
@@ -586,10 +586,11 @@ export default function ConfigPage() {
                   <td>
                     <input
                       className="cfg-input"
-                      value={r.name}
+                      value={m.name}
+                      placeholder="张三"
                       onChange={(e) =>
                         patch((d) => {
-                          d.permissions.roles[i].name = e.target.value;
+                          d.permissions.members[i].name = e.target.value;
                         })
                       }
                     />
@@ -597,10 +598,10 @@ export default function ConfigPage() {
                   <td>
                     <select
                       className="cfg-input"
-                      value={r.level}
+                      value={m.level}
                       onChange={(e) =>
                         patch((d) => {
-                          d.permissions.roles[i].level = e.target.value as ConfigLevel;
+                          d.permissions.members[i].level = e.target.value as ConfigLevel;
                         })
                       }
                     >
@@ -614,7 +615,7 @@ export default function ConfigPage() {
                   <td>
                     <div className="cfg-chips">
                       {CONFIG_TABS.map((t) => {
-                        const on = (r.tabs ?? []).includes(t);
+                        const on = (m.tabs ?? []).includes(t);
                         return (
                           <button
                             key={t}
@@ -622,8 +623,8 @@ export default function ConfigPage() {
                             className={`cfg-chip${on ? ' is-on' : ''}`}
                             onClick={() =>
                               patch((d) => {
-                                const cur = d.permissions.roles[i].tabs ?? [];
-                                d.permissions.roles[i].tabs = on
+                                const cur = d.permissions.members[i].tabs ?? [];
+                                d.permissions.members[i].tabs = on
                                   ? cur.filter((x) => x !== t)
                                   : [...cur, t];
                               })
@@ -636,21 +637,17 @@ export default function ConfigPage() {
                     </div>
                   </td>
                   <td>
-                    {r.builtin ? (
-                      <span className="cfg-perm-desc">内置</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="cfg-btn cfg-btn--danger"
-                        onClick={() =>
-                          patch((d) => {
-                            d.permissions.roles.splice(i, 1);
-                          })
-                        }
-                      >
-                        删除
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="cfg-btn cfg-btn--danger"
+                      onClick={() =>
+                        patch((d) => {
+                          d.permissions.members.splice(i, 1);
+                        })
+                      }
+                    >
+                      删除
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -662,25 +659,17 @@ export default function ConfigPage() {
               className="cfg-btn"
               onClick={() =>
                 patch((d) => {
-                  let n = 1;
-                  const used = new Set(d.permissions.roles.map((x) => x.bizID));
-                  while (used.has(`cfg_custom${n}`)) n += 1;
-                  const role: RolePerm = {
-                    bizID: `cfg_custom${n}`,
-                    name: '新角色',
-                    level: 'read',
-                    tabs: ['section'],
-                  };
-                  d.permissions.roles.push(role);
+                  const member: MemberPerm = { userId: '', name: '', level: 'read', tabs: ['section'] };
+                  d.permissions.members.push(member);
                 })
               }
             >
-              新增角色
+              新增成员
             </button>
             <span className="cfg-perm-note" style={{ margin: 0 }}>
               当前账号：{me?.userId ?? '未识别'}
               {me?.caps.level ? `　级别：${LEVEL_LABELS[me.caps.level]}` : ''}
-              {me?.roles?.length ? `　角色：${me.roles.join('、')}` : '　未匹配到任何角色'}
+              {me?.source === 'bootstrap' ? '　（首次认领的管理员）' : ''}
             </span>
           </div>
         </div>

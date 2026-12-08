@@ -10,7 +10,7 @@ import type {
   SectionConfig,
 } from '../../../shared/dashboard-config';
 import { SOP_OWNER_SEED } from './sop-owner.seed';
-import { DEFAULT_ROLE_PERMS } from '../../../shared/config-permission';
+
 
 /** 工序标识（同时作为前端分组的 key）；改为 string 以支持配置页新增工序 */
 export type Craft = string;
@@ -461,5 +461,6 @@ export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
   ),
   owners: SOP_OWNER_SEED.map((o) => ({ project: o.project, part: o.part, desc: o.desc, owner: o.owner })),
   restProfiles: DEFAULT_REST_PROFILES,
-  permissions: { roles: DEFAULT_ROLE_PERMS },
+  // 空名单：第一个打开配置页的人自动成为管理员（见 ConfigPermissionService）
+  permissions: { members: [] },
 };

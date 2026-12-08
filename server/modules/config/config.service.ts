@@ -214,7 +214,7 @@ export class ConfigService {
           ? input.restProfiles
           : base.restProfiles,
       permissions:
-        input.permissions && Array.isArray(input.permissions.roles) && input.permissions.roles.length
+        input.permissions && Array.isArray(input.permissions.members)
           ? input.permissions
           : base.permissions,
     };

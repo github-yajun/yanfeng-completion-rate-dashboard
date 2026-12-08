@@ -1,10 +1,10 @@
-import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { RequestContextService } from '@lark-apaas/fullstack-nestjs-core';
-import { PermissionService } from '@lark-apaas/nestjs-authzpaas';
 
 import {
   CONFIG_TABS,
-  capsFor,
+  adminCaps,
+  capsForMember,
   emptyCaps,
   type Cap,
   type ConfigCaps,
@@ -13,7 +13,7 @@ import {
 } from '../../../shared/config-permission';
 import { ConfigService } from './config.service';
 
-/** 兜底管理员：平台角色取不到时，用环境变量指定 1~N 个 userId（逗号分隔） */
+/** 兜底管理员：环境变量里列出的 userId 始终视为可管理 */
 const BOOTSTRAP_ADMIN = (process.env.CONFIG_BOOTSTRAP_ADMIN || '')
   .split(',')
   .map((s) => s.trim())
@@ -22,11 +22,9 @@ const BOOTSTRAP_ADMIN = (process.env.CONFIG_BOOTSTRAP_ADMIN || '')
 @Injectable()
 export class ConfigPermissionService {
   private readonly logger = new Logger(ConfigPermissionService.name);
-  private warned = false;
 
   constructor(
     @Optional() private readonly ctx: RequestContextService,
-    @Optional() private readonly permission: PermissionService,
     private readonly config: ConfigService,
   ) {}
 
@@ -40,9 +38,12 @@ export class ConfigPermissionService {
   }
 
   /**
-   * 读取当前用户的角色与配置页权限。
-   * 平台权限接口不可用时不放行，只对 CONFIG_BOOTSTRAP_ADMIN 名单内的 userId 兜底为管理员，
-   * 避免「权限服务挂了 → 所有人都能改」这种反向失效。
+   * 解析当前用户在配置页上的能力。
+   *
+   * - 白名单里有 → 按级别 + 标签页授权
+   * - 白名单为空（还没配过）→ 第一位打开的人自动认领为管理员并写回配置，
+   *   避免「谁都没有权限 → 谁也进不去 → 永远配不上」的死锁
+   * - 白名单非空但找不到本人 → 没有权限（拦截页会显示 userId，方便管理员加人）
    */
   async resolve(): Promise<ConfigMe> {
     const userId = this.currentUserId();
@@ -50,42 +51,76 @@ export class ConfigPermissionService {
       return {
         userId: null,
         userName: null,
-        roles: [],
+        level: null,
         caps: emptyCaps(),
-        source: 'fallback',
+        source: 'anonymous',
         message: '未获取到登录身份，请从飞书工作台打开本应用后再访问配置页',
       };
     }
 
-    let roles: string[] = [];
-    let message: string | undefined;
-    try {
-      const data = await this.permission?.getUserPermissions({});
-      roles = Array.isArray(data?.roles) ? data.roles : [];
-    } catch (e: any) {
-      message = `平台权限接口不可用：${String(e?.message ?? e).slice(0, 120)}`;
-      if (!this.warned) {
-        this.logger.warn(message);
-        this.warned = true;
+    const cfg = await this.config.getForDashboard();
+    const members = cfg.permissions?.members ?? [];
+
+    // 1) 环境变量兜底
+    if (BOOTSTRAP_ADMIN.includes(userId)) {
+      return { userId, userName: null, level: 'manage', caps: adminCaps(), source: 'bootstrap' };
+    }
+
+    // 2) 首次认领：名单为空时，第一个进来的人成为管理员
+    if (!members.length) {
+      try {
+        await this.claimFirstAdmin(userId);
+        this.logger.log(`配置页首次认领：${userId} 已成为管理员`);
+        return {
+          userId,
+          userName: null,
+          level: 'manage',
+          caps: adminCaps(),
+          source: 'bootstrap',
+          message: '你是第一位打开配置页的人，已自动成为管理员，可在「权限管理」里添加其他维护人员',
+        };
+      } catch (e: any) {
+        this.logger.warn(`首次认领失败: ${e?.message ?? e}`);
       }
     }
 
-    if (!roles.length && BOOTSTRAP_ADMIN.includes(userId)) {
-      roles = ['cfg_admin'];
-      message = message ?? '当前账号命中了 CONFIG_BOOTSTRAP_ADMIN 兜底名单';
+    // 3) 白名单匹配
+    const me = members.find((m) => String(m.userId).trim() === userId);
+    if (!me) {
+      return {
+        userId,
+        userName: null,
+        level: null,
+        caps: emptyCaps(),
+        source: 'whitelist',
+        message: '当前账号不在维护名单里',
+      };
     }
-
     return {
       userId,
-      userName: null,
-      roles,
-      caps: capsFor(roles, (await this.config.getForDashboard()).permissions?.roles ?? []),
-      source: roles.length ? 'platform' : 'fallback',
-      message,
+      userName: me.name ?? null,
+      level: me.level,
+      caps: capsForMember(me),
+      source: 'whitelist',
     };
   }
 
-  /** 只算能力，便于写接口复用 */
+  /** 把首位访问者写成管理员（只写一次，后续名单非空就不再触发） */
+  private async claimFirstAdmin(userId: string) {
+    const { config } = await this.config.getConfig();
+    const members = config.permissions?.members ?? [];
+    if (members.length) return; // 已被别人抢先认领
+    await this.config.saveConfig({
+      ...config,
+      permissions: {
+        members: [
+          { userId, name: '首次认领的管理员', level: 'manage', tabs: [...CONFIG_TABS] },
+          ...members,
+        ],
+      },
+    });
+  }
+
   async caps(): Promise<ConfigCaps> {
     return (await this.resolve()).caps;
   }
@@ -99,7 +134,7 @@ export class ConfigPermissionService {
       const key = this.fieldOf(tab);
       if (incoming[key] !== undefined) out[key] = incoming[key];
     });
-    // 看板副标题与角色权限属于全局配置，只有「可管理」级别能改
+    // 看板副标题与授权名单属于全局配置，只有「可管理」级别能改
     if (caps.canManage) {
       out.boards = incoming.boards ?? stored.boards;
       if (incoming.permissions) out.permissions = incoming.permissions;
@@ -107,7 +142,6 @@ export class ConfigPermissionService {
     return out as T;
   }
 
-  /** 标签页 → DashboardConfig 字段名 */
   private fieldOf(tab: ConfigTab): string {
     if (tab === 'section') return 'sections';
     if (tab === 'craft') return 'crafts';
@@ -115,6 +149,4 @@ export class ConfigPermissionService {
     if (tab === 'rest') return 'restProfiles';
     return 'owners';
   }
-
-
 }

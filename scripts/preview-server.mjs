@@ -81,30 +81,24 @@ function readConfig() {
   }
 }
 
-/** 预览用权限：默认管理员；用自定义头 x-preview-as 模拟 editor / viewer / none / 某个自定义角色 bizID */
+/** 预览用权限：x-preview-as 传用户 ID；none 表示未登录；默认 admin 账号 */
 const PERM = require('../dist/shared/config-permission.js');
 
 function previewMe(req) {
-  const as = String(req.headers['x-preview-as'] || 'cfg_admin').trim();
-  const roles = as === 'none' ? [] : [as];
-  const { config } = readConfigSnapshotOnly();
-  const caps = PERM.capsFor(roles, config.permissions?.roles ?? []);
-  return {
-    userId: 'preview-user',
-    userName: '预览用户',
-    roles,
-    caps,
-    source: 'preview',
-    message: roles.length ? undefined : '本地预览：模拟无任何权限',
-  };
-}
-
-function readConfigSnapshotOnly() {
-  try {
-    return readConfig();
-  } catch {
-    return { config: DEFAULT_CONFIG };
+  const as = String(req.headers['x-preview-as'] || 'preview-admin').trim();
+  const { config } = readConfig();
+  const members = config.permissions?.members ?? [];
+  if (as === 'none') {
+    return { userId: null, userName: null, level: null, caps: PERM.emptyCaps(), source: 'anonymous', message: '本地预览：未登录' };
   }
+  if (!members.length) {
+    return { userId: as, userName: '预览用户', level: 'manage', caps: PERM.adminCaps(), source: 'bootstrap', message: '本地预览：名单为空，自动视为管理员' };
+  }
+  const me = members.find((m) => m.userId === as);
+  if (!me) {
+    return { userId: as, userName: null, level: null, caps: PERM.emptyCaps(), source: 'whitelist', message: '当前账号不在维护名单里' };
+  }
+  return { userId: me.userId, userName: me.name, level: me.level, caps: PERM.capsForMember(me), source: 'whitelist' };
 }
 
 function sendJson(res, code, body) {

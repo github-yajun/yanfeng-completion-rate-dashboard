@@ -74,7 +74,7 @@ export interface OwnerConfig {
   owner: string;
 }
 
-import type { RolePerm } from './config-permission';
+import type { MemberPerm } from './config-permission';
 
 /** 看板默认配置的完整形态（配置页编辑的就是这一份） */
 export interface DashboardConfig {
@@ -86,8 +86,8 @@ export interface DashboardConfig {
   owners: OwnerConfig[];
   /** 休息制度清单，工序通过 rest 字段引用 key */
   restProfiles: RestProfileConfig[];
-  /** 配置页的角色权限（级别 + 可访问标签页） */
-  permissions: { roles: RolePerm[] };
+  /** 配置页的授权名单（用户 + 级别 + 可访问标签页） */
+  permissions: { members: MemberPerm[] };
 }
 
 export interface ConfigResponse {
