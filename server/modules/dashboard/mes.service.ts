@@ -427,6 +427,14 @@ function baseOf(elapsedMin: number, night: boolean, rest: RestProfile): number {
 // 装配车间单次需查 144 个产线（约 7 秒），40 秒缓存可让 60 秒轮询稳定复用同一次结果
 const CACHE_MS = 40000;
 
+// 烧录 / 标定的可疑品来自 SN 质检（/mes/ext/report/mesProduceSn/query）：
+// qcStatus=20 表示该 SN 被质检判为可疑，按工单号查出的 totalCount 就是该工单的可疑数量。
+// 请求只要 1 条记录（pageSize=1）就能拿到 totalCount，响应极小；
+// 并发 12 路实测 12 个工单 240ms，当班烧录+标定合计约 20~30 张工单，增量约 0.3 秒。
+const SN_QC_SUSPECT = '20';
+const SN_CONCURRENCY = 12;
+const SN_CACHE_MS = 40000;
+
 interface WorkOrderRow {
   no: string;
   part: string;
@@ -482,6 +490,12 @@ export class MesService {
   private lineNameCache = new Map<string, string>();
   private boardCache = new Map<BoardKey, { at: number; data: any }>();
   private boardInflight = new Map<BoardKey, Promise<any>>();
+  // SN 可疑数量：按工单号缓存（与看板缓存同频），并做同键并发去重
+  private snSuspectCache = new Map<string, { at: number; n: number }>();
+  private snInflight = new Map<string, Promise<number>>();
+  // SN 查询并发槽位（全局信号量）：实测单次约 150ms，12 路并发 12 个工单约 240ms
+  private snActive = 0;
+  private snQueue: (() => void)[] = [];
 
   private get loginName() {
     return process.env.YF_LOGIN_NAME || '';
@@ -639,6 +653,77 @@ export class MesService {
     }
   }
 
+  /** 占用一个 SN 并发槽位（满了就排队） */
+  private async acquireSnSlot(): Promise<void> {
+    if (this.snActive < SN_CONCURRENCY) {
+      this.snActive++;
+      return;
+    }
+    // 排队等待；放行时配额直接转移给等待者，不经过先减后加，避免瞬间超发
+    await new Promise<void>((resolve) => this.snQueue.push(resolve));
+  }
+
+  /** 释放槽位：有等待者就转交，否则归还配额 */
+  private releaseSnSlot(): void {
+    const next = this.snQueue.shift();
+    if (next) {
+      next();
+      return;
+    }
+    this.snActive--;
+  }
+
+  /**
+   * 单个工单的 SN 可疑数量（qcStatus=20 的条数）。
+   * 带 40 秒缓存与同键并发去重：多屏/多块看板同时刷新时同一工单只查一次。
+   * 查询失败直接抛出，由调用方按 0 兜底并告警——不因个别工单把整块看板打挂。
+   */
+  private async suspectCount(workOrderNo: string): Promise<number> {
+    const hit = this.snSuspectCache.get(workOrderNo);
+    if (hit && Date.now() - hit.at < SN_CACHE_MS) return hit.n;
+
+    const running = this.snInflight.get(workOrderNo);
+    if (running) return running;
+
+    const task = (async () => {
+      await this.acquireSnSlot();
+      try {
+        const data = await this.mesGet('/mes/ext/report/mesProduceSn/query', {
+          isValid: '1',
+          orderByParam: 'createDatetime',
+          productSn: '',
+          partNo: '',
+          partName: '',
+          snStatus: '',
+          qcStatus: SN_QC_SUSPECT,
+          printCount: '',
+          printStatus: '',
+          workCenterCode: '',
+          workCellCode: '',
+          custSn: '',
+          organizeCode: this.organizeCode,
+          createDateTimeStart: '',
+          createDateTimeEnd: '',
+          workOrderNo,
+          currentPage: '1',
+          pageSize: '1', // 只需要 totalCount
+          ascOrDesc: '2',
+        });
+        if (typeof data?.totalCount !== 'number') {
+          throw new Error(`返回缺少 totalCount（code=${data?.code} msg=${data?.msg ?? ''}）`);
+        }
+        const n = data.totalCount;
+        this.snSuspectCache.set(workOrderNo, { at: Date.now(), n });
+        return n;
+      } finally {
+        this.releaseSnSlot();
+      }
+    })().finally(() => this.snInflight.delete(workOrderNo));
+
+    this.snInflight.set(workOrderNo, task);
+    return task;
+  }
+
   /** 查询某个工位的当班工单汇总 */
   private async queryStation(
     station: string,
@@ -677,13 +762,38 @@ export class MesService {
     });
     if (rows.length === 0) return null; // 无工单工位不显示
 
+    // 可疑品来源：烧录 / 标定不走工单表的 suspiciousPartQty，改为按工单号查 SN 质检状态=20 的条数。
+    // 实测工单表字段与实际质检结果经常不一致（例：工单 C1082026120400019 完成 4500、工单表可疑 0，
+    // 但 SN 质检可疑 24 条），故这两道工序单独取数；其余工序仍用工单表字段。
+    const useSnSuspect = craft === 'burn' || craft === 'cal';
+    const suspectByNo = new Map<string, number>();
+    if (useSnSuspect) {
+      // 并发查询（全局信号量限流），单工单失败按 0 计并告警，不影响整块看板
+      await Promise.all(
+        rows.map(async (r: any) => {
+          const no = String(r.workOrderNo || '').trim();
+          if (!no) return;
+          try {
+            suspectByNo.set(no, await this.suspectCount(no));
+          } catch (e: any) {
+            this.logger.warn(`工单 ${no} SN 可疑查询失败: ${e.message}`);
+            suspectByNo.set(no, 0);
+          }
+        }),
+      );
+    }
+    const suspectOf = (r: any) => {
+      const no = String(r.workOrderNo || '').trim();
+      return useSnSuspect ? suspectByNo.get(no) ?? 0 : Number(r.suspiciousPartQty || 0);
+    };
+
     let plan = 0;
     let done = 0;
     let suspect = 0;
     for (const r of rows) {
       plan += Number(r.qty || 0);
       done += Number(r.completeQty || 0);
-      suspect += Number(r.suspiciousPartQty || 0);
+      suspect += suspectOf(r);
     }
     if (plan <= 0) return null;
 
@@ -697,7 +807,7 @@ export class MesService {
       desc: String(r.partName || ''),
       plan: Number(r.qty || 0),
       done: Number(r.completeQty || 0),
-      suspect: Number(r.suspiciousPartQty || 0),
+      suspect: suspectOf(r),
       status: STATUS_TEXT[r.workOrderStatus] || String(r.workOrderStatus ?? ''),
     }));
 
