@@ -107,8 +107,8 @@ function statusColor(status: string): [string, string] {
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 const pct = (r: number) => (r * 100).toFixed(1);
-/** 合格率：null（完成数为 0）显示「—」 */
-const pass = (r: number | null) => (r === null ? '—' : `${pct(r)}%`);
+/** 合格率：null（完成数为 0）显示「—」；统一保留 2 位小数，便于分辨 98.99% / 99.00% / 99.01% 这类窄带边界 */
+const pass = (r: number | null) => (r === null ? '—' : `${(r * 100).toFixed(2)}%`);
 
 /** 单条工单合格率 = 1 - 可疑品数 / 完成数，口径与工位级一致 */
 function orderPassRate(o: { done: number; suspect: number }): number | null {
