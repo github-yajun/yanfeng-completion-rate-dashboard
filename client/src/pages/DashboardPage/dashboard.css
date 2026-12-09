@@ -339,14 +339,13 @@
   .yf-card { padding: 12px 12px; }
   .yf-card-rate { font-size: 14px; }
   .yf-codes { font-size: 12px; }
-  /* 标语同行；页脚下沿贴屏幕底，用安全区内边距把文字抬到指示条之上 */
+  /* 标语同行；页脚高度与桌面保持一致，仅贴到屏幕底边（不额外加安全区内边距） */
   .yf-footer {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
-    padding-bottom: calc(8px + env(safe-area-inset-bottom));
     border-radius: 8px 8px 0 0;
     font-size: 11px;
     white-space: nowrap;
