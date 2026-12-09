@@ -1,4 +1,5 @@
 .cfg-page {
+  box-sizing: border-box;
   --blue: #004ea2;
   --text: #4c4948;
   --muted: #7a8087;
