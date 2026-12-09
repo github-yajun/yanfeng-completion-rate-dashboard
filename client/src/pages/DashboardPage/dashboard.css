@@ -142,8 +142,16 @@
 }
 
 /* 工位卡片最底部：项目：负责人（有命中才渲染，靠左） */
-.yf-card-owner {
+.yf-card-owner-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   margin-top: 6px;
+}
+.yf-card-owner {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 12px;
   line-height: 1.3;
   color: var(--blue);
@@ -182,6 +190,7 @@
 }
 .yf-card-leader {
   /* 颜色与「项目：负责人」一致（品牌蓝），字号与产线名称一致（11px） */
+  flex: 0 0 auto;
   font-size: 11px;
   color: var(--blue);
   white-space: nowrap;

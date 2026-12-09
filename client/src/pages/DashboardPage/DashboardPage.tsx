@@ -148,10 +148,7 @@ function StationCard({
           </div>
           <div className="yf-desc">{s.desc}</div>
         </div>
-        <div className="yf-card-right">
-          <div className="yf-card-rate" style={{ color: text }}>{pct(s.rate)}%</div>
-          {s.leader && <div className="yf-card-leader">班组长：{s.leader}</div>}
-        </div>
+        <div className="yf-card-rate" style={{ color: text }}>{pct(s.rate)}%</div>
       </div>
       <div className="yf-track-bar">
         <div className="yf-fill" style={{ width: `${Math.min(100, Math.max(0, s.rate * 100))}%`, background: bar }} />
@@ -161,13 +158,23 @@ function StationCard({
         <span>完成 {fmt(s.done)}</span>
         <span style={{ color: passColor(s.passRate, s.craft, rules) }}>合格率 {pass(s.passRate)}</span>
       </div>
-      {/* 卡片最底部靠左：项目：负责人（多项目用 | 分隔，同项目多人用 / 分隔）；无命中时整行不渲染 */}
-      {s.ownerTag && s.ownerTag.length > 0 && (
-        <div
-          className="yf-card-owner"
-          title={s.ownerTag.map((o) => `${o.project}：${o.owner}`).join('  |  ')}
-        >
-          {s.ownerTag.map((o) => `${o.project}：${o.owner}`).join('  |  ')}
+      {/*
+        卡片最底部一行：负责人靠左（项目：负责人，多项目用 | 分隔），班组长靠右。
+        两侧任一为空时只渲染另一方；都为空则整行不渲染。
+      */}
+      {((s.ownerTag && s.ownerTag.length > 0) || s.leader) && (
+        <div className="yf-card-owner-row">
+          {s.ownerTag && s.ownerTag.length > 0 ? (
+            <div
+              className="yf-card-owner"
+              title={s.ownerTag.map((o) => `${o.project}：${o.owner}`).join('  |  ')}
+            >
+              {s.ownerTag.map((o) => `${o.project}：${o.owner}`).join('  |  ')}
+            </div>
+          ) : (
+            <span />
+          )}
+          {s.leader && <div className="yf-card-leader">班组长：{s.leader}</div>}
         </div>
       )}
     </div>
