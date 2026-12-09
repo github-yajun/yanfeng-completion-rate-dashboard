@@ -38,6 +38,8 @@ export interface Station {
   ownerTag: OwnerTagItem[];
   /** 延班生产中：该卡展示的是上一班数据 */
   handover?: boolean;
+  /** 存在延班：上一班在本班开班后仍生产超过 1 小时（毫秒时长） */
+  overrunMs?: number;
   /** 线别（显示在产线代码右侧，空串不渲染） */
   lineLevel: string;
   /** 当班班组长（显示在完成率下方靠右，空串不渲染） */

@@ -155,6 +155,8 @@ interface StationAgg {
   handover?: boolean;
   /** 本卡工单中最后报工时间（modifyDatetime 最大值，毫秒；无工单为 0） */
   lastModifyMs?: number;
+  /** 存在延班：本班次内该产线上班延班时长（毫秒，>0 表示上一班在本班开班后仍生产了这么久） */
+  overrunMs?: number;
   /** 线别（来自班组长维护，按产线代码匹配；空串表示未维护，前端隐藏） */
   lineLevel: string;
   /** 当班班组长（早班取 dayLeader、晚班取 nightLeader；空串表示未维护，前端隐藏） */
@@ -541,10 +543,14 @@ export class MesService {
    * 上一班某产线「任一工单的最后报工时间」（取 modifyDatetime 最大值）。
    * 结果按「产线 + 上一班起点」缓存 60 秒，避免同一产线下多个工位重复查询。
    */
-  private async prevLastModifyMs(line: string, prevWin: { start: string; end: string }): Promise<number> {
+  private async prevLastModifyMs(
+    line: string,
+    prevWin: { start: string; end: string },
+    ttlMs = 60_000,
+  ): Promise<number> {
     const key = `${line}|${prevWin.start}`;
     const hit = this.prevModifyCache.get(key);
-    if (hit && Date.now() - hit.at < 60_000) return hit.ms;
+    if (hit && Date.now() - hit.at < ttlMs) return hit.ms;
     const data: any = await this.mesGet('/mes/ext/mesWorkOrder/query', {
       currentPage: '1',
       pageSize: '500',
@@ -816,6 +822,40 @@ export class MesService {
           }),
         );
       }
+    }
+
+    /*
+     * 存在延班：上一班在本班开班后仍继续生产 → 记录其延班时长。
+     * 已恢复当班（不再处于延班生产中）的卡片，若延班时长 > 1 小时，则在完成率下方标记「存在延班」。
+     * 按产线查一次并缓存 5 分钟，避免每个工位都重复打 MES。
+     */
+    const OVERRUN_MIN_MS = 60 * 60 * 1000;
+    if (win.elapsedMin <= 480) {
+      const shiftStartMs = new Date(`${win.start.replace(' ', 'T')}+08:00`).getTime();
+      const prevWin = this.prevWindow(new Date());
+      const runningLines = [...new Set([...agg.values()].filter((a) => !a.handover).map((a) => a.line))];
+      const overrunByLine = new Map<string, number>();
+      const OBATCH = 6;
+      for (let i = 0; i < runningLines.length; i += OBATCH) {
+        const batch = runningLines.slice(i, i + OBATCH);
+        await Promise.all(
+          batch.map(async (line) => {
+            try {
+              const lastMs = await this.prevLastModifyMs(line, prevWin, 300_000);
+              if (!lastMs) return;
+              const over = lastMs - shiftStartMs;
+              if (over > OVERRUN_MIN_MS) overrunByLine.set(line, over);
+            } catch (e: any) {
+              this.logger.warn(`产线 ${line} 延班时长查询失败：${e?.message ?? e}`);
+            }
+          }),
+        );
+      }
+      agg.forEach((a) => {
+        if (a.handover) return;
+        const over = overrunByLine.get(a.line);
+        if (over) a.overrunMs = over;
+      });
     }
 
     // 线别 / 班组长：按产线代码匹配「班组长维护」，早班取 dayLeader、晚班取 nightLeader

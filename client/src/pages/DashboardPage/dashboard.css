@@ -253,3 +253,18 @@
 .yf-card-rate--handover {
   color: #D93026;
 }
+
+/* 完成率右侧：完成率在上，存在延班在下（字号色值同产线名称） */
+.yf-card-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+/* 存在延班：字号、颜色与「产线名称」（卡片里那行灰色小字）完全一致 */
+.yf-card-overrun {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
