@@ -204,7 +204,8 @@
 /* 底部行：负责人靠左、班组长靠右；两者都有时同一行 */
 .yf-card-owner-row {
   display: flex;
-  align-items: baseline;
+  /* 负责人多行时，班组长贴在最底一行 → 始终位于右下角 */
+  align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
   margin-top: 6px;
@@ -213,6 +214,12 @@
   margin-top: 0;
   flex: 1 1 auto;
   min-width: 0;
+  /* 负责人过长时换行，不再用省略号截断 */
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .yf-card-leader {
   flex: 0 0 auto;
