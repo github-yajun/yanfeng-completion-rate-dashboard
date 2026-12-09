@@ -498,9 +498,9 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
           <div className="yf-detail" onClick={(e) => e.stopPropagation()}>
             <div className="yf-detail-head">
               <div className="yf-detail-title">
-                {detail.station} · {detail.line} · {detail.desc}
-                {detail.lineLevel && <> · {detail.lineLevel}</>}
-                {detail.leader && <> · {detail.leader}</>}
+                {detail.station}·{detail.line}·{detail.desc}
+                {detail.lineLevel && <>·{detail.lineLevel}</>}
+                {detail.leader && <>·{detail.leader}</>}
               </div>
               <div className="yf-detail-summary">
                 工单 {fmt(detail.plan)}　完成 {fmt(detail.done)}　完成率 {pct(detail.rate)}%
