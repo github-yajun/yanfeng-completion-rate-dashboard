@@ -311,42 +311,43 @@
       padding-top: calc(12px + env(safe-area-inset-top));
       padding-left: calc(12px + env(safe-area-inset-left));
       padding-right: calc(12px + env(safe-area-inset-right));
-      padding-bottom: calc(6px + env(safe-area-inset-bottom));
+      padding-bottom: 0;
     }
   }
-  /* 手机端：第一行 logo + 日期时间，第二行标题整体居中 */
+  /* 手机端：logo / 标题 / 日期班次 三块同行，两侧等宽让标题真正居中 */
   .yf-header {
     display: grid;
-    grid-template-columns: auto 1fr auto;
-    grid-template-areas:
-      "logo . meta"
-      "title title title";
-    gap: 6px 10px;
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-areas: none;
+    gap: 8px;
     align-items: center;
     padding-bottom: 10px;
     border-bottom-width: 2px;
   }
-  .yf-logo { grid-area: logo; }
-  .yf-meta { grid-area: meta; grid-column: auto; text-align: right; }
-  .yf-title { grid-area: title; text-align: center; }
-  .yf-logo img { height: 28px; }
-  .yf-t1 { font-size: 20px; letter-spacing: 0.5px; }
-  .yf-t2 { font-size: 12px; margin-top: 2px; }
-  .yf-d { font-size: 12px; }
-  .yf-f { font-size: 11px; margin-top: 2px; }
+  .yf-logo, .yf-title, .yf-meta { grid-area: auto; }
+  .yf-logo { justify-self: start; }
+  .yf-title { text-align: center; }
+  .yf-meta { justify-self: end; grid-column: auto; text-align: right; }
+  .yf-logo img { height: 26px; }
+  .yf-t1 { font-size: 18px; letter-spacing: 0.3px; }
+  .yf-t2 { font-size: 11px; margin-top: 1px; }
+  .yf-d { font-size: 11px; }
+  .yf-f { font-size: 10px; margin-top: 1px; }
   .yf-group-title { font-size: 15px; margin-bottom: 8px; }
   .yf-grid { grid-template-columns: 1fr; gap: 10px; }
   .yf-metric { padding: 12px 14px; }
   .yf-card { padding: 12px 12px; }
   .yf-card-rate { font-size: 14px; }
   .yf-codes { font-size: 12px; }
-  /* 标语保持同行，不竖排 */
+  /* 标语同行；页脚下沿贴屏幕底，用安全区内边距把文字抬到指示条之上 */
   .yf-footer {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    border-radius: 8px 8px 0 0;
     font-size: 11px;
     white-space: nowrap;
   }
