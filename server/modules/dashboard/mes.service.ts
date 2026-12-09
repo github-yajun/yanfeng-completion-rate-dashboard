@@ -182,6 +182,16 @@ function healthStatus(rate: number, base: number): HealthStatus {
 }
 
 /**
+ * 延班卡专用：按"整班完成率"的绝对阈值取色，不看班次进度基准。
+ * <83% 红、83%~90% 黄、>90% 绿（与 healthStatus 的 base=1 结果一致，这里显式写死，避免以后动基准逻辑时误改）。
+ */
+function absoluteStatus(rate: number): HealthStatus {
+  if (rate < 0.83) return 'danger';
+  if (rate <= 0.9) return 'warn';
+  return 'ok';
+}
+
+/**
  * 卡片上的「项目：负责人」：
  *  - 按项目聚合该工位当班的完成数，项目按完成数从大到小排序（主项目在前）；
  *  - 同一项目内的负责人去重后按出现顺序用 " / " 连接；
@@ -816,6 +826,8 @@ export class MesService {
               const prevLast = prevAgg.lastModifyMs ?? 0;
               if (!prevLast || nowMs - prevLast > HANDOVER_IDLE_MS) return;
               Object.assign(a, prevAgg, { handover: true });
+              // 延班卡取色按整班完成率的绝对阈值，而不是当班进度基准
+              a.status = absoluteStatus(a.rate);
             } catch (e: any) {
               this.logger.warn(`工位 ${a.station} 延班判定失败：${e?.message ?? e}`);
             }
