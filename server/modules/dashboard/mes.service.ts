@@ -898,7 +898,7 @@ export class MesService {
     });
     const rateOf = (o: { plan: number; done: number }) => (o.plan > 0 ? o.done / o.plan : 0);
 
-    let groups = def.groups
+    const groups = def.groups
       .map((g) => {
         const stations = g.stations
           .map(([st, line]) => agg.get(`${st}|${line}`))
@@ -929,30 +929,6 @@ export class MesService {
         };
       })
       .filter((g) => g.stations.length > 0); // 无工单的分组整组不渲染（避免只剩标题）
-
-    /*
-     * 延班生产中置顶：把这些工位从各自工序组里摘出来，单独成组放在看板最上方，
-     * 保证值班人员一进页面就能看到"还在生产"的工位，不会被别的组压到下面。
-     * 它们本来就展示上一班数据、不计入当班汇总，所以摘出去不影响任何数字。
-     */
-    const handoverStations = groups.flatMap((g) => g.stations.filter((x) => x.handover));
-    if (handoverStations.length > 0) {
-      groups = groups
-        .map((g) => ({ ...g, stations: g.stations.filter((x) => !x.handover) }))
-        .filter((g) => g.stations.length > 0);
-      groups.unshift({
-        key: '__handover',
-        label: '延班生产中',
-        plan: 0,
-        done: 0,
-        rate: 0,
-        suspect: 0,
-        passRate: null,
-        status: 'ok',
-        base: win.base,
-        stations: handoverStations,
-      });
-    }
 
     const allStations = [...agg.values()];
     const all = sum(allStations);

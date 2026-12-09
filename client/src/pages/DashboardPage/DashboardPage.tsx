@@ -452,9 +452,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   // 指标卡节点：固定前置卡（计划/完成、整体）→ 车间卡（按完成率升序）→ 工序卡（按完成率升序）
   // 注意：只对指标卡排序，不动下方滚动区里分组与工位卡片的顺序
   const sortedSections = [...sections].sort((a, b) => a.rate - b.rate);
-  // 延班生产中是一个"置顶展示分组"，不是真实工序，不参与指标卡
-  const metricGroups = groups.filter((g) => g.key !== '__handover');
-  const sortedGroups = [...metricGroups].sort((a, b) => a.rate - b.rate);
+  const sortedGroups = [...groups].sort((a, b) => a.rate - b.rate);
   const metricNodes: React.ReactNode[] = [];
   if (data) {
     sortedSections.forEach((s) => {
