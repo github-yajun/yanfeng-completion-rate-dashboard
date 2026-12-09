@@ -5,17 +5,12 @@
  * 因此在运行时再补一次 manifest / apple-touch-icon 链接，确保一定生效。
  */
 function resolveBase(): string {
-  // 以主 bundle 的地址反推应用根路径：<base>/assets/index-xxx.js → <base>/
-  const el = document.querySelector('script[type="module"][src]') as HTMLScriptElement | null;
-  if (el && el.src) {
-    try {
-      return new URL('../', el.src).href;
-    } catch {
-      /* ignore */
-    }
-  }
+  // 注意：构建产物走的是静态 CDN 域名，不能拿它反推（Service Worker 必须同源）。
+  // 这里按页面地址取应用根：/app/app_xxx/zpcj → /app/app_xxx/
+  const m = window.location.pathname.match(/^(\/app\/[^/]+)\//);
+  if (m) return m[1] + '/';
   const p = window.location.pathname;
-  return p.replace(/\/[^/]*$/, '/');
+  return p.endsWith('/') ? p : p.replace(/\/[^/]*$/, '/');
 }
 
 function ensureLink(rel: string, href: string, extra?: Record<string, string>) {
@@ -70,7 +65,12 @@ export function setupPwa() {
   hideBuilderBadge();
   const base = resolveBase();
 
-  ensureLink('manifest', 'manifest.webmanifest');
+  // 平台注入的 manifest 若指向旧文件名，替换成本地 json
+  document.querySelectorAll('link[rel="manifest"]').forEach((l) => {
+    const href = l.getAttribute('href') ?? '';
+    if (!href.endsWith('manifest.json')) l.setAttribute('href', base + 'manifest.json');
+  });
+  ensureLink('manifest', 'manifest.json');
   ensureLink('apple-touch-icon', 'icons/apple-touch-icon.png', { sizes: '180x180' });
   ensureMeta('apple-mobile-web-app-capable', 'yes');
   ensureMeta('mobile-web-app-capable', 'yes');
