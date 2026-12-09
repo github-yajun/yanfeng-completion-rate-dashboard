@@ -168,8 +168,8 @@ function StationCard({
             <span />
           )}
           {s.leader && (
-            <div className="yf-card-leader" title={s.leader}>
-              {s.leader}
+            <div className="yf-card-leader" title={`班组长：${s.leader}`}>
+              班组长：{s.leader}
             </div>
           )}
         </div>
