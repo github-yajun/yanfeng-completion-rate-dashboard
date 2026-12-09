@@ -153,6 +153,8 @@ interface StationAgg {
   ownerTag: OwnerTagItem[];
   /** 延班生产中：当班无完成数、上一班 10 分钟内有报工时，整卡展示上一班数据 */
   handover?: boolean;
+  /** 本卡工单中最后报工时间（modifyDatetime 最大值，毫秒；无工单为 0） */
+  lastModifyMs?: number;
   /** 线别（来自班组长维护，按产线代码匹配；空串表示未维护，前端隐藏） */
   lineLevel: string;
   /** 当班班组长（早班取 dayLeader、晚班取 nightLeader；空串表示未维护，前端隐藏） */
@@ -670,6 +672,7 @@ export class MesService {
       ownerTag: buildOwnerTag(orders),
       lineLevel: '',
       leader: '',
+      lastModifyMs: rows.reduce((m: number, r: any) => Math.max(m, this.parseMesTime(r.modifyDatetime)), 0),
     };
   }
 
@@ -773,26 +776,39 @@ export class MesService {
       });
     }
 
-    // 延班生产中：开班 4 小时内、当班有工单但无完成数，且上一班 10 分钟内有报工 → 整卡展示上一班数据
+    /*
+     * 延班生产中：当班有工单但无完成数时，看上一班是否还在生产（最后报工 ≤10 分钟）。
+     * 两段式，兼顾"开班瞬间必须准"与"平时不要给 MES 加压"：
+     *  - 开班 30 分钟内：当班与上一班同时取数（不先做产线级探测），逐工位直接判定；
+     *  - 30 分钟 ~ 4 小时：先按产线探测"上一班最后报工"，只有 ≤10 分钟的产线才取上一班整卡。
+     *  - 超过 4 小时：不判延班，一律显示当班。
+     */
+    const HANDOVER_EARLY_MIN = 30; // 开班 30 分钟内：两班同时取数
     const HANDOVER_CHECK_MIN = 240; // 开班 4 小时内才做延班判定
     const HANDOVER_IDLE_MS = 10 * 60 * 1000; // 上一班最后报工在 10 分钟内
     if (win.elapsedMin <= HANDOVER_CHECK_MIN) {
       const nowMs = Date.now();
       const prev = this.prevWindow(new Date());
+      const earlyMode = win.elapsedMin <= HANDOVER_EARLY_MIN;
       const candidates = [...agg.values()].filter((a) => a.plan > 0 && a.done === 0);
-      const HBATCH = 8;
+      const HBATCH = earlyMode ? 6 : 8;
       for (let i = 0; i < candidates.length; i += HBATCH) {
         const batch = candidates.slice(i, i + HBATCH);
         await Promise.all(
           batch.map(async (a) => {
             try {
-              const lastMs = await this.prevLastModifyMs(a.line, prev);
-              // 上一班无有效工单（lastMs=0）→ 不做延班，直接显示当班工单
-              if (!lastMs) return;
-              // 上一班有工单但最后报工已超过 10 分钟 → 同样显示当班工单
-              if (nowMs - lastMs > HANDOVER_IDLE_MS) return;
+              if (!earlyMode) {
+                // 平时：先做产线级轻量探测；上一班无工单或已停线 10 分钟以上 → 直接当班
+                const lastMs = await this.prevLastModifyMs(a.line, prev);
+                if (!lastMs) return;
+                if (nowMs - lastMs > HANDOVER_IDLE_MS) return;
+              }
+              // 取上一班整卡（含 lastModifyMs）
               const prevAgg = await this.queryStation(a.station, a.line, a.craft, prev, ownerIndex);
-              if (!prevAgg) return;
+              if (!prevAgg) return; // 上一班无有效工单 → 显示当班
+              // 两个阶段统一用"上一班最后报工是否在 10 分钟内"做最终判定
+              const prevLast = prevAgg.lastModifyMs ?? 0;
+              if (!prevLast || nowMs - prevLast > HANDOVER_IDLE_MS) return;
               Object.assign(a, prevAgg, { handover: true });
             } catch (e: any) {
               this.logger.warn(`工位 ${a.station} 延班判定失败：${e?.message ?? e}`);
