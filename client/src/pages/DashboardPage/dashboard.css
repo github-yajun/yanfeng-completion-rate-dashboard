@@ -84,9 +84,16 @@
 .yf-card:hover { border-color: var(--blue); }
 .yf-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; flex-wrap: nowrap; }
 .yf-card-id { min-width: 0; flex: 1 1 auto; }
-.yf-codes { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; max-width: 100%; }
-.yf-station { font-size: 13px; font-weight: 500; color: var(--blue); flex: 0 0 auto; }
-.yf-line { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.yf-codes {
+  /* 工位代码 · 产线代码 · 级别：同字号、同颜色，用「 · 」分隔 */
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--blue);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .yf-desc { font-size: 12px; color: var(--muted); margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .yf-card-rate { font-size: 15px; font-weight: 500; white-space: nowrap; flex: 0 0 auto; }
 /* 指标卡副行：整体/各工序的合格率 */
@@ -172,14 +179,6 @@
 .yf-detail-table.has-owner th:nth-child(9) { width: 6%; }
 .yf-detail-table.has-owner th:nth-child(10) { width: 8%; }
 .yf-detail-table td.owner { color: var(--blue); }
-
-/* 线别：紧跟产线代码，字号字重与工位代码一致 */
-.yf-level {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--blue);
-  flex: 0 0 auto;
-}
 /* 完成率 + 班组长：右侧纵向排列，班组长靠右沉在完成率下方 */
 .yf-card-right {
   display: flex;
