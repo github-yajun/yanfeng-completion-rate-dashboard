@@ -591,6 +591,8 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
                 <span style={{ color: passColor(detail.passRate, detail.craft, rules) }}>{pass(detail.passRate)}</span>
               </div>
             </div>
+            {/* 表格单独承载横向滚动：手机端只滚动表格，标题与汇总保持不动 */}
+            <div className="yf-detail-scroll">
             <table className={`yf-detail-table${hasOwner ? ' has-owner' : ''}`}>
               <thead>
                 <tr>
@@ -633,6 +635,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
                 )}
               </tbody>
             </table>
+            </div>
             <div className="yf-detail-note">
               工单明细口径：当班计划开始时间，状态为已发布 / 在加工 / 已完成。
               {detail.orderTotal > detail.orders.length ? ` 当班共 ${detail.orderTotal} 条，仅显示前 ${detail.orders.length} 条。` : ''}

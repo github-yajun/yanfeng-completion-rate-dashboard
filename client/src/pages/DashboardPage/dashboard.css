@@ -364,3 +364,71 @@
 }
 .yf-metrics.is-scroll::-webkit-scrollbar { display: none; }
 .yf-metrics.is-scroll .yf-metric { padding: 12px 12px; }
+
+/* ===== 工单详情卡：手机端适配 ===== */
+@media (max-width: 720px) {
+  .yf-detail {
+    left: 4px;
+    right: 4px;
+    bottom: 4px;
+    max-height: 80%;
+    padding: 12px 12px 10px;
+    border-radius: 10px;
+  }
+  /* 头部改竖排：标题一行、汇总一行，避免长标题被挤压 */
+  .yf-detail-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+  .yf-detail-title {
+    font-size: 13px;
+    line-height: 1.35;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .yf-detail-summary {
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: normal;
+  }
+  /* 表格改为横向滚动：列宽不再压缩，文字不重叠 */
+  .yf-detail-table {
+    table-layout: auto;
+    min-width: 620px;
+    font-size: 11px;
+  }
+  .yf-detail-table th:nth-child(n) { width: auto; }
+  .yf-detail-table th { padding: 5px 6px; }
+  .yf-detail-table td { padding: 6px 6px; }
+  /* 首列（工单号）横向滚动时固定在左侧，便于对照 */
+  .yf-detail-table th:nth-child(1),
+  .yf-detail-table td:nth-child(1) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: 1px 0 0 var(--border);
+  }
+  /* 弹层只做纵向滚动，横向滚动交给表格容器，避免标题被裁切 */
+  .yf-detail {
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .yf-detail::-webkit-scrollbar { display: none; }
+  .yf-detail-note { font-size: 11px; line-height: 1.5; }
+}
+
+
+/* 表格横向滚动容器：桌面不撑开，手机端单独滚动 */
+.yf-detail-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.yf-detail-scroll::-webkit-scrollbar { display: none; }
