@@ -178,12 +178,12 @@ function StationCard({
         </div>
       </div>
       {s.handover ? (
-        // 延班卡：完成率位置已被「延班生产中」占用，合格率挪到进度条同一行靠右，进度条让出这段宽度
+        // 延班卡：右上角位置被「延班生产中」占用，完成率挪到进度条同一行靠右，进度条让出这段宽度
         <div className="yf-track-row">
           <div className="yf-track-bar">
             <div className="yf-fill" style={{ width: `${Math.min(100, Math.max(0, s.rate * 100))}%`, background: bar }} />
           </div>
-          <span className="yf-track-pass" style={{ color: text }}>合格率 {pass(s.passRate)}</span>
+          <span className="yf-track-rate" style={{ color: text }}>{pct(s.rate)}%</span>
         </div>
       ) : (
         <div className="yf-track-bar">
@@ -193,12 +193,7 @@ function StationCard({
       <div className="yf-card-foot">
         <span>工单 {fmt(s.plan)}</span>
         <span>完成 {fmt(s.done)}</span>
-        {s.handover ? (
-          // 合格率已上移到进度条行，这里留空占位保持三格位置不变
-          <span />
-        ) : (
-          <span style={{ color: passColor(s.passRate, s.craft, rules) }}>合格率 {pass(s.passRate)}</span>
-        )}
+        <span style={{ color: passColor(s.passRate, s.craft, rules) }}>合格率 {pass(s.passRate)}</span>
       </div>
       {/* 卡片最底部靠左：项目：负责人（多项目用 | 分隔）；无命中时整行不渲染 */}
       {(ownerText || s.leader) && (

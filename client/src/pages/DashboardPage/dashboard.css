@@ -269,7 +269,7 @@
   white-space: nowrap;
 }
 
-/* 延班卡：进度条 + 右侧合格率（同处一行，进度条让出宽度） */
+/* 延班卡：进度条 + 右侧完成率（同处一行，进度条让出宽度） */
 .yf-track-row {
   display: flex;
   align-items: center;
@@ -281,7 +281,7 @@
   min-width: 0;
   margin: 0;
 }
-.yf-track-pass {
+.yf-track-rate {
   flex: 0 0 auto;
   font-size: 11px;
   white-space: nowrap;
