@@ -142,9 +142,9 @@ function StationCard({
       <div className="yf-card-head">
         <div className="yf-card-id">
           <div className="yf-codes">
-            {s.station} · {s.line}
-            {s.lineLevel ? ` · ${s.lineLevel}` : ''}
-            {s.leader ? ` · ${s.leader}` : ''}
+            {s.station}·{s.line}
+            {s.lineLevel ? `·${s.lineLevel}` : ''}
+            {s.leader ? `·${s.leader}` : ''}
           </div>
           <div className="yf-desc">{s.desc}</div>
         </div>
