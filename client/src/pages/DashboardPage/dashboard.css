@@ -186,11 +186,3 @@
   color: var(--blue);
   white-space: nowrap;
 }
-
-/* 工单详情卡表头：级别与班组长（紧跟产线名称，样式与产线名称一致） */
-.yf-detail-level {
-  color: var(--text);
-}
-.yf-detail-leader {
-  color: var(--blue);
-}
