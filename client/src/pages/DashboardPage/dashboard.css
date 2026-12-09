@@ -248,3 +248,8 @@
   color: var(--blue);
   white-space: nowrap;
 }
+
+/* 延班生产中：占完成率的位置，字号与完成率一致，红色 */
+.yf-card-rate--handover {
+  color: #D93026;
+}

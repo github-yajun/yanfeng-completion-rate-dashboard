@@ -151,6 +151,8 @@ interface StationAgg {
   orderTotal: number;
   /** 卡片右下角「项目：负责人」；空数组表示该工位当班没有命中负责人，不渲染该行 */
   ownerTag: OwnerTagItem[];
+  /** 延班生产中：当班无完成数、上一班 10 分钟内有报工时，整卡展示上一班数据 */
+  handover?: boolean;
   /** 线别（来自班组长维护，按产线代码匹配；空串表示未维护，前端隐藏） */
   lineLevel: string;
   /** 当班班组长（早班取 dayLeader、晚班取 nightLeader；空串表示未维护，前端隐藏） */
@@ -209,6 +211,8 @@ export class MesService {
   private tokenExpireAt = 0;
   private loginPromise: Promise<string> | null = null; // 登录去重：并发只发一次
   private lineNameCache = new Map<string, string>();
+  /** 上一班最后报工时间缓存：key = 产线|上一班起点，TTL 60s */
+  private prevModifyCache = new Map<string, { at: number; ms: number }>();
   // 产线代码 → 产线名称全表（配置页展示用），10 分钟缓存
   private lineNameAll: Record<string, string> = {};
   private lineNameAllAt = 0;
@@ -306,6 +310,28 @@ export class MesService {
   private async mesGet(path: string, params: Record<string, string>): Promise<any> {
     const token = await this.ensureLogin();
     return this.rawGet(path, params, { Cookie: `userLoginSid=${token}` });
+  }
+
+  /**
+   * 上一班窗口：与当班首尾相接（各 12 小时）。
+   * 只用于「延班生产中」判定，因此 base 取 1（不参与健康度降级）。
+   */
+  private prevWindow(now: Date): { night: boolean; start: string; end: string; elapsedMin: number; base: number } {
+    const cur = this.shiftWindow(now);
+    const fmt = (d: Date) => {
+      const bj = new Date(d.getTime() + 8 * 60 * 60 * 1000);
+      const pad = (n: number) => String(n).padStart(2, '0');
+      return `${bj.getUTCFullYear()}-${pad(bj.getUTCMonth() + 1)}-${pad(bj.getUTCDate())} ${pad(bj.getUTCHours())}:${pad(bj.getUTCMinutes())}:${pad(bj.getUTCSeconds())}`;
+    };
+    const startDate = new Date(`${cur.start.replace(' ', 'T')}+08:00`);
+    const prevStart = new Date(startDate.getTime() - 12 * 60 * 60 * 1000);
+    return {
+      night: !cur.night,
+      start: fmt(prevStart),
+      end: cur.start,
+      elapsedMin: 720,
+      base: 1,
+    };
   }
 
   /** 查询当班窗口（北京时间） */
@@ -486,6 +512,61 @@ export class MesService {
     return task;
   }
 
+  /** MES 返回行的统一过滤规则（产线精确匹配 / 有效状态 / 未删除 / 排除 COGI） */
+  private pickValidRows(resultList: any[], line: string): any[] {
+    return (resultList || []).filter((r: any) => {
+      const lineCode = String(r.workCenterCode || '').trim();
+      if (lineCode !== line) return false;
+      if (EXCLUDE_LINES.has(lineCode)) return false;
+      if (!VALID_STATUS.has(r.workOrderStatus)) return false;
+      if (r.isDeleted === 1) return false;
+      if (String(r.remark || '').toUpperCase().includes('COGI')) return false;
+      return true;
+    });
+  }
+
+  /** 解析 MES 的时间字段（兼容 "YYYY-MM-DD HH:mm:ss" 与 ISO 两种写法） */
+  private parseMesTime(raw: any): number {
+    const str = String(raw ?? '').trim();
+    if (!str) return 0;
+    const ms = new Date(str.replace(' ', 'T') + '+08:00').getTime();
+    if (Number.isFinite(ms)) return ms;
+    const fallback = new Date(str).getTime();
+    return Number.isFinite(fallback) ? fallback : 0;
+  }
+
+  /**
+   * 上一班某产线「任一工单的最后报工时间」（取 modifyDatetime 最大值）。
+   * 结果按「产线 + 上一班起点」缓存 60 秒，避免同一产线下多个工位重复查询。
+   */
+  private async prevLastModifyMs(line: string, prevWin: { start: string; end: string }): Promise<number> {
+    const key = `${line}|${prevWin.start}`;
+    const hit = this.prevModifyCache.get(key);
+    if (hit && Date.now() - hit.at < 60_000) return hit.ms;
+    const data: any = await this.mesGet('/mes/ext/mesWorkOrder/query', {
+      currentPage: '1',
+      pageSize: '500',
+      organizeCode: this.organizeCode,
+      ascOrDesc: '2',
+      orderByParam: 'modifyDatetime',
+      isValid: '1',
+      buttonCode: '',
+      comButtonCode: '',
+      keyIds: '',
+      workCenterCode: line,
+      startTimeStart: prevWin.start,
+      endTimeEnd: prevWin.end,
+    });
+    const rows = this.pickValidRows(data?.resultList || [], line);
+    let max = 0;
+    rows.forEach((r: any) => {
+      const ms = this.parseMesTime(r.modifyDatetime);
+      if (ms > max) max = ms;
+    });
+    this.prevModifyCache.set(key, { at: Date.now(), ms: max });
+    return max;
+  }
+
   /** 查询某个工位的当班工单汇总 */
   private async queryStation(
     station: string,
@@ -514,15 +595,7 @@ export class MesService {
     //  2) 排除用户指定产线
     //  3) 状态为已发布/在加工/已完成，isDeleted=1 视为已删除
     //  4) 备注含 COGI 的工单不计入
-    const rows = (data.resultList || []).filter((r: any) => {
-      const lineCode = String(r.workCenterCode || '').trim();
-      if (lineCode !== line) return false;
-      if (EXCLUDE_LINES.has(lineCode)) return false;
-      if (!VALID_STATUS.has(r.workOrderStatus)) return false;
-      if (r.isDeleted === 1) return false;
-      if (String(r.remark || '').toUpperCase().includes('COGI')) return false;
-      return true;
-    });
+    const rows = this.pickValidRows(data.resultList || [], line);
     if (rows.length === 0) return null; // 无工单工位不显示
 
     // 可疑品来源：烧录 / 标定不走工单表的 suspiciousPartQty，改为按工单号查 SN 质检状态=20 的条数。
@@ -700,7 +773,37 @@ export class MesService {
       });
     }
 
-    // 线别 / 当班班组长：按产线代码匹配「班组长维护」，早班取 dayLeader、晚班取 nightLeader
+    // 延班生产中：开班 4 小时内、当班有工单但无完成数，且上一班 10 分钟内有报工 → 整卡展示上一班数据
+    const HANDOVER_CHECK_MIN = 240; // 开班 4 小时内才做延班判定
+    const HANDOVER_IDLE_MS = 10 * 60 * 1000; // 上一班最后报工在 10 分钟内
+    if (win.elapsedMin <= HANDOVER_CHECK_MIN) {
+      const nowMs = Date.now();
+      const prev = this.prevWindow(new Date());
+      const candidates = [...agg.values()].filter((a) => a.plan > 0 && a.done === 0);
+      const HBATCH = 8;
+      for (let i = 0; i < candidates.length; i += HBATCH) {
+        const batch = candidates.slice(i, i + HBATCH);
+        await Promise.all(
+          batch.map(async (a) => {
+            try {
+              const lastMs = await this.prevLastModifyMs(a.line, prev);
+              // 上一班无有效工单（lastMs=0）→ 不做延班，直接显示当班工单
+              if (!lastMs) return;
+              // 上一班有工单但最后报工已超过 10 分钟 → 同样显示当班工单
+              if (nowMs - lastMs > HANDOVER_IDLE_MS) return;
+              const prevAgg = await this.queryStation(a.station, a.line, a.craft, prev, ownerIndex);
+              if (!prevAgg) return;
+              Object.assign(a, prevAgg, { handover: true });
+            } catch (e: any) {
+              this.logger.warn(`工位 ${a.station} 延班判定失败：${e?.message ?? e}`);
+            }
+          }),
+        );
+      }
+    }
+
+    // 线别 / 班组长：按产线代码匹配「班组长维护」，早班取 dayLeader、晚班取 nightLeader
+    // 延班卡片展示上一班，班组长也取上一班对应的早/晚班
     const leaderByLine = new Map<string, { level: string; dayLeader: string; nightLeader: string }>();
     (cfg.leaders ?? []).forEach((l) => {
       const code = String(l?.lineCode ?? '').trim().toUpperCase();
@@ -714,13 +817,15 @@ export class MesService {
     agg.forEach((a) => {
       const hit = leaderByLine.get(String(a.line ?? '').trim().toUpperCase());
       if (!hit) return;
+      const isNightShift = a.handover ? !win.night : win.night;
       a.lineLevel = hit.level;
-      a.leader = win.night ? hit.nightLeader : hit.dayLeader;
+      a.leader = isNightShift ? hit.nightLeader : hit.dayLeader;
     });
 
+    // 延班卡片展示的是上一班数据，不计入当班整体汇总（避免当班完成数虚高）
     const sum = (arr: StationAgg[]) => ({
-      plan: arr.reduce((s, x) => s + x.plan, 0),
-      done: arr.reduce((s, x) => s + x.done, 0),
+      plan: arr.reduce((s, x) => s + (x.handover ? 0 : x.plan), 0),
+      done: arr.reduce((s, x) => s + (x.handover ? 0 : x.done), 0),
       suspect: arr.reduce((s, x) => s + x.suspect, 0),
     });
     const rateOf = (o: { plan: number; done: number }) => (o.plan > 0 ? o.done / o.plan : 0);

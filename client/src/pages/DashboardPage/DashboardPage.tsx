@@ -168,7 +168,11 @@ function StationCard({
           </div>
           <div className="yf-desc">{s.desc}</div>
         </div>
-        <div className="yf-card-rate" style={{ color: text }}>{pct(s.rate)}%</div>
+        {s.handover ? (
+          <div className="yf-card-rate yf-card-rate--handover">延班生产中</div>
+        ) : (
+          <div className="yf-card-rate" style={{ color: text }}>{pct(s.rate)}%</div>
+        )}
       </div>
       <div className="yf-track-bar">
         <div className="yf-fill" style={{ width: `${Math.min(100, Math.max(0, s.rate * 100))}%`, background: bar }} />
