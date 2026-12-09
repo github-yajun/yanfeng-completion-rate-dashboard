@@ -204,11 +204,32 @@
 /* 底部行：负责人靠左、班组长靠右；两者都有时同一行 */
 .yf-card-owner-row {
   display: flex;
-  /* 负责人多行时，班组长贴在最底一行 → 始终位于右下角 */
+  position: relative;
   align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
   margin-top: 6px;
+}
+/* 负责人一行放不下时：负责人独占整行，班组长另起一行靠右 */
+.yf-card-owner-row.is-stacked {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.yf-card-owner-row.is-stacked .yf-card-owner {
+  width: 100%;
+  align-self: stretch;
+}
+/* 隐藏量尺：用于判断负责人单行宽度是否超出行宽（不参与布局与视觉） */
+.yf-owner-probe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.3;
 }
 .yf-card-owner-row .yf-card-owner {
   margin-top: 0;

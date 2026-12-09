@@ -137,6 +137,27 @@ function StationCard({
   onClick: (e: React.MouseEvent, s: Station) => void;
 }) {
   const [bar, text] = statusColor(s.status);
+  const ownerText = formatOwnerTag(s.ownerTag);
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const measureRef = useRef<HTMLSpanElement | null>(null);
+  const leaderRef = useRef<HTMLDivElement | null>(null);
+  // 负责人一行放不下（含班组长占位）时，改为"负责人独占整行 + 班组长另起一行靠右"
+  const [stacked, setStacked] = useState(false);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const row = rowRef.current;
+      const probe = measureRef.current;
+      if (!row || !probe) return;
+      const leaderW = leaderRef.current ? leaderRef.current.offsetWidth + 8 : 0;
+      const avail = row.clientWidth - leaderW;
+      setStacked(probe.offsetWidth > avail);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (rowRef.current) ro.observe(rowRef.current);
+    return () => ro.disconnect();
+  }, [ownerText, s.leader]);
+
   return (
     <div className="yf-card" onClick={(e) => onClick(e, s)}>
       <div className="yf-card-head">
@@ -158,20 +179,24 @@ function StationCard({
         <span style={{ color: passColor(s.passRate, s.craft, rules) }}>合格率 {pass(s.passRate)}</span>
       </div>
       {/* 卡片最底部靠左：项目：负责人（多项目用 | 分隔）；无命中时整行不渲染 */}
-      {((s.ownerTag && s.ownerTag.length > 0) || s.leader) && (
-        <div className="yf-card-owner-row">
-          {s.ownerTag && s.ownerTag.length > 0 ? (
-            <div className="yf-card-owner" title={formatOwnerTag(s.ownerTag)}>
-              {formatOwnerTag(s.ownerTag)}
+      {(ownerText || s.leader) && (
+        <div className={`yf-card-owner-row${stacked ? ' is-stacked' : ''}`} ref={rowRef}>
+          {ownerText ? (
+            <div className="yf-card-owner" title={ownerText}>
+              {ownerText}
             </div>
           ) : (
             <span />
           )}
           {s.leader && (
-            <div className="yf-card-leader" title={`班组长：${s.leader}`}>
+            <div className="yf-card-leader" title={`班组长：${s.leader}`} ref={leaderRef}>
               班组长：{s.leader}
             </div>
           )}
+          {/* 隐藏量尺：用同名文本测"单行不换行"时的宽度，判断是否需要独占整行 */}
+          <span className="yf-owner-probe" ref={measureRef} aria-hidden="true">
+            {ownerText}
+          </span>
         </div>
       )}
     </div>
