@@ -181,8 +181,16 @@
   flex: 0 0 auto;
 }
 .yf-card-leader {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--muted);
+  /* 颜色与「项目：负责人」一致（品牌蓝），字号与产线名称一致（11px） */
+  font-size: 11px;
+  color: var(--blue);
   white-space: nowrap;
+}
+
+/* 工单详情卡表头：级别与班组长（紧跟产线名称，样式与产线名称一致） */
+.yf-detail-level {
+  color: var(--text);
+}
+.yf-detail-leader {
+  color: var(--blue);
 }
