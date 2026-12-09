@@ -65,12 +65,22 @@ export function setupPwa() {
   hideBuilderBadge();
   const base = resolveBase();
 
-  // 平台注入的 manifest 若指向旧文件名，替换成本地 json
-  document.querySelectorAll('link[rel="manifest"]').forEach((l) => {
-    const href = l.getAttribute('href') ?? '';
-    if (!href.endsWith('manifest.json')) l.setAttribute('href', base + 'manifest.json');
-  });
-  ensureLink('manifest', 'manifest.json');
+  /*
+   * 平台会把 manifest 指向静态 CDN 域名，那样清单里的相对 start_url / scope 会落到 CDN 目录，
+   * 安装后打开的是 CDN 地址。这里统一改成同源路径：/app/<id>/manifest.json，
+   * 使 start_url="." scope="." 正确解析到应用本身。
+   */
+  const manifestHref = `${base}manifest.json`;
+  const manifestLinks = document.querySelectorAll<HTMLLinkElement>('link[rel="manifest"]');
+  if (manifestLinks.length === 0) {
+    ensureLink('manifest', 'manifest.json');
+  } else {
+    manifestLinks.forEach((l) => {
+      if (new URL(l.href, location.href).pathname !== new URL(manifestHref, location.href).pathname) {
+        l.href = manifestHref;
+      }
+    });
+  }
   ensureLink('apple-touch-icon', 'icons/apple-touch-icon.png', { sizes: '180x180' });
   ensureMeta('apple-mobile-web-app-capable', 'yes');
   ensureMeta('mobile-web-app-capable', 'yes');
