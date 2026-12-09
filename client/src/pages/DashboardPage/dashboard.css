@@ -346,7 +346,9 @@
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
-    border-radius: 8px 8px 0 0;
+    border-radius: 8px;
+    /* 与 iPhone 主屏幕指示器保持安全距离，但品牌条自身高度不变 */
+    margin-bottom: env(safe-area-inset-bottom, 0px);
     font-size: 11px;
     white-space: nowrap;
   }
