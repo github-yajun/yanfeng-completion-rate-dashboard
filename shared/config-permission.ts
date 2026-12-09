@@ -82,3 +82,25 @@ export const hasAnyRead = (caps: ConfigCaps) => CONFIG_TABS.some((t) => caps.tab
 
 /** 是否有任意标签页可写（决定要不要显示保存按钮） */
 export const hasAnyWrite = (caps: ConfigCaps) => CONFIG_TABS.some((t) => caps.tabs[t] === 'write');
+
+/** 固定管理员：始终为「可管理」，且不可从名单中删除 */
+export const PROTECTED_ADMIN_ID = '1798918340932666';
+export const PROTECTED_ADMIN_NAME = '陈亚云';
+
+/**
+ * 名单归一：保证固定管理员始终在场、且级别为 manage、标签页全开。
+ * 读和写都过这一层，避免被误删/误降级后没人能进配置页。
+ */
+export function enforceProtectedAdmin(members: MemberPerm[] | undefined | null): MemberPerm[] {
+  const list = (members ?? []).filter((m) => String(m?.userId ?? '').trim() !== PROTECTED_ADMIN_ID);
+  const existing = (members ?? []).find((m) => String(m?.userId ?? '').trim() === PROTECTED_ADMIN_ID);
+  return [
+    {
+      userId: PROTECTED_ADMIN_ID,
+      name: existing?.name?.trim() || PROTECTED_ADMIN_NAME,
+      level: 'manage',
+      tabs: [...CONFIG_TABS],
+    },
+    ...list,
+  ];
+}

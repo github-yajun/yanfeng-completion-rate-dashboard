@@ -4,6 +4,7 @@ import { fetchConfig, fetchLineNames, fetchMe, lookupMembers, saveConfig } from 
 import { platformLoginUrl } from '../../lib/platform';
 import {
   CONFIG_TABS,
+  PROTECTED_ADMIN_ID,
   LEVEL_LABELS,
   hasAnyWrite,
   type ConfigLevel,
@@ -679,6 +680,8 @@ export default function ConfigPage() {
                     <select
                       className="cfg-input"
                       value={m.level}
+                      disabled={m.userId === PROTECTED_ADMIN_ID}
+                      title={m.userId === PROTECTED_ADMIN_ID ? '固定管理员，级别不可修改' : undefined}
                       onChange={(e) =>
                         patch((d) => {
                           d.permissions.members[i].level = e.target.value as ConfigLevel;
@@ -717,17 +720,21 @@ export default function ConfigPage() {
                     </div>
                   </td>
                   <td>
-                    <button
-                      type="button"
-                      className="cfg-btn cfg-btn--danger"
-                      onClick={() =>
-                        patch((d) => {
-                          d.permissions.members.splice(i, 1);
-                        })
-                      }
-                    >
-                      删除
-                    </button>
+                    {m.userId === PROTECTED_ADMIN_ID ? (
+                      <span className="cfg-perm-lock">固定管理员</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="cfg-btn cfg-btn--danger"
+                        onClick={() =>
+                          patch((d) => {
+                            d.permissions.members.splice(i, 1);
+                          })
+                        }
+                      >
+                        删除
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

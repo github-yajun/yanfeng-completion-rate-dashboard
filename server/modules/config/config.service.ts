@@ -10,6 +10,7 @@ import type {
   OwnerConfig,
 } from '../../../shared/dashboard-config';
 import { DEFAULT_DASHBOARD_CONFIG } from './dashboard.defaults';
+import { enforceProtectedAdmin } from '../../../shared/config-permission';
 
 /** 单行表：id 固定为 dashboard，整份配置存 jsonb */
 const TABLE = 'dashboard_config';
@@ -180,7 +181,12 @@ export class ConfigService {
   }
 
   private normalize(cfg: DashboardConfig): DashboardConfig {
-    return this.normalizeRest(this.normalizeSections(cfg));
+    const base = this.normalizeRest(this.normalizeSections(cfg));
+    // 固定管理员无论库里存了什么，都要在场且可管理
+    return {
+      ...base,
+      permissions: { members: enforceProtectedAdmin(base.permissions?.members) },
+    };
   }
 
   /** 读取配置；数据库不可用时回退到本地文件 / 内置默认值，绝不抛错 */
@@ -247,6 +253,8 @@ export class ConfigService {
   /** 整份保存；返回保存后的配置 */
   async saveConfig(input: DashboardConfig): Promise<ConfigResponse> {
     const config = this.normalize(this.mergeWithDefaults(input));
+    // 写入前再强制一次：即使前端被绕过，固定管理员也不会被删掉或降级
+    config.permissions = { members: enforceProtectedAdmin(config.permissions?.members) };
     // 1) 平台文件存储优先
     if (this.files) {
       try {
