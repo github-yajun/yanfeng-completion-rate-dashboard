@@ -144,7 +144,6 @@ function StationCard({
           <div className="yf-codes">
             {s.station}·{s.line}
             {s.lineLevel ? `·${s.lineLevel}` : ''}
-            {s.leader ? `·${s.leader}` : ''}
           </div>
           <div className="yf-desc">{s.desc}</div>
         </div>
@@ -159,9 +158,20 @@ function StationCard({
         <span style={{ color: passColor(s.passRate, s.craft, rules) }}>合格率 {pass(s.passRate)}</span>
       </div>
       {/* 卡片最底部靠左：项目：负责人（多项目用 | 分隔）；无命中时整行不渲染 */}
-      {s.ownerTag && s.ownerTag.length > 0 && (
-        <div className="yf-card-owner" title={formatOwnerTag(s.ownerTag)}>
-          {formatOwnerTag(s.ownerTag)}
+      {((s.ownerTag && s.ownerTag.length > 0) || s.leader) && (
+        <div className="yf-card-owner-row">
+          {s.ownerTag && s.ownerTag.length > 0 ? (
+            <div className="yf-card-owner" title={formatOwnerTag(s.ownerTag)}>
+              {formatOwnerTag(s.ownerTag)}
+            </div>
+          ) : (
+            <span />
+          )}
+          {s.leader && (
+            <div className="yf-card-leader" title={s.leader}>
+              {s.leader}
+            </div>
+          )}
         </div>
       )}
     </div>

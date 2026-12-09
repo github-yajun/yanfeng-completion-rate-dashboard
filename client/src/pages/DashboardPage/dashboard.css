@@ -200,3 +200,23 @@
 .yf-metric-slash {
   white-space: nowrap;
 }
+
+/* 底部行：负责人靠左、班组长靠右；两者都有时同一行 */
+.yf-card-owner-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+.yf-card-owner-row .yf-card-owner {
+  margin-top: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.yf-card-leader {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--blue);
+  white-space: nowrap;
+}
