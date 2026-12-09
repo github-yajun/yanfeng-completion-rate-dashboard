@@ -174,16 +174,8 @@
 }
 
 /* 工位卡片最底部：项目：负责人（有命中才渲染，靠左） */
-.yf-card-owner-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 6px;
-}
 .yf-card-owner {
-  flex: 1 1 auto;
-  min-width: 0;
+  margin-top: 6px;
   font-size: 12px;
   line-height: 1.3;
   color: var(--blue);
@@ -203,24 +195,7 @@
 .yf-detail-table.has-owner th:nth-child(8) { width: 7.5%; }
 .yf-detail-table.has-owner th:nth-child(9) { width: 6%; }
 .yf-detail-table.has-owner th:nth-child(10) { width: 8%; }
-.yf-detail-table td.owner { color: var(--blue); }
-/* 完成率 + 班组长：右侧纵向排列，班组长靠右沉在完成率下方 */
-.yf-card-right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  flex: 0 0 auto;
-}
-.yf-card-leader {
-  /* 颜色与「项目：负责人」一致（品牌蓝），字号与产线名称一致（11px） */
-  flex: 0 0 auto;
-  font-size: 11px;
-  color: var(--blue);
-  white-space: nowrap;
-}
-
-/* 「计划 / 完成」：斜杠与计划值绑定为一组，换行只发生在斜杠之后 */
+.yf-detail-table td.owner { color: var(--blue); }/* 「计划 / 完成」：斜杠与计划值绑定为一组，换行只发生在斜杠之后 */
 .yf-metric-slash {
   white-space: nowrap;
 }

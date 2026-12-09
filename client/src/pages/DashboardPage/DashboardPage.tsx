@@ -144,6 +144,7 @@ function StationCard({
           <div className="yf-codes">
             {s.station} · {s.line}
             {s.lineLevel ? ` · ${s.lineLevel}` : ''}
+            {s.leader ? ` · ${s.leader}` : ''}
           </div>
           <div className="yf-desc">{s.desc}</div>
         </div>
@@ -157,23 +158,13 @@ function StationCard({
         <span>完成 {fmt(s.done)}</span>
         <span style={{ color: passColor(s.passRate, s.craft, rules) }}>合格率 {pass(s.passRate)}</span>
       </div>
-      {/*
-        卡片最底部一行：负责人靠左（项目：负责人，多项目用 | 分隔），班组长靠右。
-        两侧任一为空时只渲染另一方；都为空则整行不渲染。
-      */}
-      {((s.ownerTag && s.ownerTag.length > 0) || s.leader) && (
-        <div className="yf-card-owner-row">
-          {s.ownerTag && s.ownerTag.length > 0 ? (
-            <div
-              className="yf-card-owner"
-              title={s.ownerTag.map((o) => `${o.project}：${o.owner}`).join('  |  ')}
-            >
-              {s.ownerTag.map((o) => `${o.project}：${o.owner}`).join('  |  ')}
-            </div>
-          ) : (
-            <span />
-          )}
-          {s.leader && <div className="yf-card-leader">班组长：{s.leader}</div>}
+      {/* 卡片最底部靠左：项目：负责人（多项目用 | 分隔）；无命中时整行不渲染 */}
+      {s.ownerTag && s.ownerTag.length > 0 && (
+        <div
+          className="yf-card-owner"
+          title={s.ownerTag.map((o) => `${o.project}：${o.owner}`).join('  |  ')}
+        >
+          {s.ownerTag.map((o) => `${o.project}：${o.owner}`).join('  |  ')}
         </div>
       )}
     </div>
