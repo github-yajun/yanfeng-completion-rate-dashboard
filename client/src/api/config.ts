@@ -1,14 +1,7 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 
-/**
- * 平台在页面里注入了当前登录用户（window.userId / __PLATFORM__.userId）。
- * 线上网关不一定把身份头透传到 /api，这里显式带上，服务端作为兜底来源。
- */
-function pageUserId(): string {
-  const w: any = window as any;
-  const id = w?.userId ?? w?.__PLATFORM__?.userId ?? '';
-  return id ? String(id) : '';
-}
+/** 线上网关不一定把身份头透传到 /api，这里显式带上，服务端作为兜底来源 */
+import { pageUserId } from '../lib/platform';
 
 function withUser(config: any) {
   const uid = pageUserId();

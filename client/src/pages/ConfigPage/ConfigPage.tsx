@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { fetchConfig, fetchLineNames, fetchMe, lookupMembers, saveConfig } from '../../api/config';
+import { platformLoginUrl } from '../../lib/platform';
 import {
   CONFIG_TABS,
   LEVEL_LABELS,
@@ -496,8 +497,8 @@ export default function ConfigPage() {
   const preview = pasteOpen ? parsePaste() : { rows: [], bad: 0 };
 
   if (denied) {
-    const platform: any = (window as any).__PLATFORM__;
-    const needLogin = !me?.userId && platform?.loginUrl;
+    const needLogin = !me?.userId;
+    const loginHref = platformLoginUrl();
     return (
       <div className="cfg-denied">
         <div className="cfg-denied-card">
@@ -511,7 +512,7 @@ export default function ConfigPage() {
             <div className="cfg-denied-id">当前账号：{me?.userId ?? '未识别'}</div>
           </div>
           {needLogin ? (
-            <a className="cfg-btn cfg-btn--primary" href={platform.loginUrl}>
+            <a className="cfg-btn cfg-btn--primary cfg-login-btn" href={loginHref}>
               去飞书登录
             </a>
           ) : (
