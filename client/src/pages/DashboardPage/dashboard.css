@@ -287,3 +287,50 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+
+/* ===== iOS 独立 App（PWA）适配 ===== */
+@supports (padding: env(safe-area-inset-top)) {
+  .yf-page {
+    padding-top: calc(20px + env(safe-area-inset-top));
+    padding-left: calc(28px + env(safe-area-inset-left));
+    padding-right: calc(28px + env(safe-area-inset-right));
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+}
+
+/* 手机竖屏：收窄留白、缩小字号，保持一屏可读 */
+@media (max-width: 720px) {
+  .yf-page {
+    height: 100dvh;
+    gap: 10px;
+    padding: 12px 12px 14px;
+  }
+  @supports (padding: env(safe-area-inset-top)) {
+    .yf-page {
+      padding-top: calc(12px + env(safe-area-inset-top));
+      padding-left: calc(12px + env(safe-area-inset-left));
+      padding-right: calc(12px + env(safe-area-inset-right));
+      padding-bottom: calc(14px + env(safe-area-inset-bottom));
+    }
+  }
+  .yf-header { padding-bottom: 10px; border-bottom-width: 2px; }
+  .yf-title h1 { font-size: 20px; }
+  .yf-group-title { font-size: 15px; margin-bottom: 8px; }
+  .yf-grid { grid-template-columns: 1fr; gap: 10px; }
+  .yf-metric { padding: 12px 14px; }
+  .yf-card { padding: 12px 12px; }
+  .yf-card-rate { font-size: 14px; }
+  .yf-codes { font-size: 12px; }
+  .yf-footer { padding: 10px 14px; font-size: 12px; }
+}
+
+/* 手机端指标卡：单行横向滚动，避免被挤成一字一行 */
+.yf-metrics.is-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.yf-metrics.is-scroll::-webkit-scrollbar { display: none; }
+.yf-metrics.is-scroll .yf-metric { padding: 12px 12px; }

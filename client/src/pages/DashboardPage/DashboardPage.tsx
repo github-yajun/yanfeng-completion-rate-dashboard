@@ -274,6 +274,13 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<Station | null>(null);
+  // 视口宽度：手机端指标卡改为横向滚动，避免被挤成一字一行
+  const [__vw, setVw] = useState(() => (typeof window === 'undefined' ? 1440 : window.innerWidth));
+  useEffect(() => {
+    const onResize = () => setVw(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
   // 只有内容溢出、进入自动循环滚动时才渲染第二份内容
   const [overflowing, setOverflowing] = useState(false);
   // 用户正在手动滚动（含停止后 15 秒静默期）：此期间不渲染第二份内容，避免手动滚动看到重复卡片
@@ -438,7 +445,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   // 工序卡随后每行 6 张，标签不会被挤到省略号；
   // 分车间看板没有车间卡，沿用原来的折行规则（装配车间 8 张 → 每行 4 张）
   // 有车间卡时优先凑满一行：总数 ≤6 就按实际张数铺满（避免右侧留空），否则固定 6 列
-  const metricCols =
+  const baseCols =
     sections.length > 0
       ? metricTotal <= 6
         ? metricTotal
@@ -446,8 +453,11 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
       : metricTotal <= 6
         ? metricTotal
         : Math.ceil(metricTotal / 2);
+  // 窄屏封顶列数：≤560 走横向滚动（见 render），560~900 最多 3 列
+  const __isPhone = __vw <= 560;
+  const metricCols = Math.max(1, Math.min(baseCols, __vw <= 900 ? 3 : 12));
   // 5 列以上收紧字号，避免「计划 / 完成」这类长数字挤压换行
-  const dense = metricCols >= 5;
+  const dense = metricCols >= 5 && !__isPhone;
 
   // 指标卡节点：固定前置卡（计划/完成、整体）→ 车间卡（按完成率升序）→ 工序卡（按完成率升序）
   // 注意：只对指标卡排序，不动下方滚动区里分组与工位卡片的顺序
@@ -517,8 +527,12 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
           </div>
         </div>
         <div
-          className={`yf-metrics${dense ? ' is-dense' : ''}`}
-          style={{ gridTemplateColumns: `repeat(${metricCols}, 1fr)` }}
+          className={`yf-metrics${dense ? ' is-dense' : ''}${__isPhone ? ' is-scroll' : ''}`}
+          style={
+            __isPhone
+              ? { gridTemplateColumns: 'none', gridAutoFlow: 'column', gridAutoColumns: '168px' }
+              : { gridTemplateColumns: `repeat(${metricCols}, 1fr)` }
+          }
         >
           <Metric
             label="计划 / 完成"

@@ -650,3 +650,19 @@
   white-space: nowrap;
   color: var(--muted);
 }
+
+/* ===== iOS 独立 App（PWA）适配 ===== */
+@supports (padding: env(safe-area-inset-top)) {
+  .cfg-page {
+    padding-top: calc(16px + env(safe-area-inset-top));
+    padding-left: calc(20px + env(safe-area-inset-left));
+    padding-right: calc(20px + env(safe-area-inset-right));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 720px) {
+  .cfg-page { height: 100dvh; gap: 10px; }
+  .cfg-toolbar { flex-wrap: wrap; }
+  .cfg-search { width: 100%; }
+}
