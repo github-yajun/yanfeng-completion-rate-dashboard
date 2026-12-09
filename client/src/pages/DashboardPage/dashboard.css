@@ -152,10 +152,10 @@
 .yf-detail-summary { font-size: 12px; color: var(--muted); }
 .yf-detail-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
 .yf-detail-table th { text-align: left; font-weight: 400; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-/* 列宽按 9 列分配：工单号 / 零件号 / 零件描述 / 计划 / 完成 / 可疑 / 完成率 / 合格率 / 状态 */
-.yf-detail-table th:nth-child(1) { width: 16%; }
-.yf-detail-table th:nth-child(2) { width: 11%; }
-.yf-detail-table th:nth-child(3) { width: 29%; }
+/* 列宽按 9 列分配：零件号 / 零件描述 / 工单号 / 计划 / 完成 / 可疑 / 完成率 / 合格率 / 状态 */
+.yf-detail-table th:nth-child(1) { width: 11%; }
+.yf-detail-table th:nth-child(2) { width: 29%; }
+.yf-detail-table th:nth-child(3) { width: 16%; }
 .yf-detail-table th:nth-child(4),
 .yf-detail-table th:nth-child(5),
 .yf-detail-table th:nth-child(6) { width: 7%; }
@@ -368,8 +368,8 @@
 /* ===== 工单详情卡：手机端适配 ===== */
 @media (max-width: 720px) {
   .yf-detail {
-    left: 4px;
-    right: 4px;
+    left: 0;
+    right: 0;
     bottom: 4px;
     max-height: 80%;
     padding: 12px 12px 10px;
@@ -402,14 +402,29 @@
   .yf-detail-table th:nth-child(n) { width: auto; }
   .yf-detail-table th { padding: 5px 6px; }
   .yf-detail-table td { padding: 6px 6px; }
-  /* 首列（工单号）横向滚动时固定在左侧，便于对照 */
+  /* 固定列：零件号 + 零件描述（横向滚动时始终可见） */
   .yf-detail-table th:nth-child(1),
   .yf-detail-table td:nth-child(1) {
     position: sticky;
     left: 0;
-    z-index: 1;
+    z-index: 2;
+    width: 92px;
+    min-width: 92px;
+    max-width: 92px;
+    background: var(--surface);
+  }
+  .yf-detail-table th:nth-child(2),
+  .yf-detail-table td:nth-child(2) {
+    position: sticky;
+    left: 92px;
+    z-index: 2;
+    width: 132px;
+    min-width: 132px;
+    max-width: 132px;
     background: var(--surface);
     box-shadow: 1px 0 0 var(--border);
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   /* 弹层只做纵向滚动，横向滚动交给表格容器，避免标题被裁切 */
   .yf-detail {

@@ -596,9 +596,9 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
             <table className={`yf-detail-table${hasOwner ? ' has-owner' : ''}`}>
               <thead>
                 <tr>
-                  <th>工单号</th>
                   <th>零件号</th>
                   <th>零件描述</th>
+                  <th>工单号</th>
                   <th className="num">计划</th>
                   <th className="num">完成</th>
                   <th className="num">可疑</th>
@@ -612,9 +612,9 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
               <tbody>
                 {detail.orders.map((o) => (
                   <tr key={o.no}>
-                    <td>{o.no}</td>
-                    <td>{o.part}</td>
+                    <td className="part">{o.part}</td>
                     <td className="desc" title={o.desc}>{o.desc}</td>
+                    <td className="no">{o.no}</td>
                     <td className="num">{fmt(o.plan)}</td>
                     <td className="num">{fmt(o.done)}</td>
                     <td className="num">{fmt(o.suspect)}</td>
