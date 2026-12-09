@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Put, Query } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Put, Query, Req } from '@nestjs/common';
 
 import { hasAnyRead, hasAnyWrite } from '../../../shared/config-permission';
 import type { DashboardConfig } from '../../../shared/dashboard-config';
@@ -14,14 +14,14 @@ export class ConfigController {
 
   /** 当前登录人在配置页上的能力（标签页可见性 + 读写） */
   @Get('me')
-  async me() {
-    return this.perm.resolve();
+  async me(@Req() req: any) {
+    return this.perm.resolve(req);
   }
 
   /** 按邮箱 / 姓名查人（仅「可管理」级别可用），返回可直接加入白名单的 userId */
   @Get('lookup')
-  async lookup(@Query('q') q: string) {
-    const me = await this.perm.resolve();
+  async lookup(@Query('q') q: string, @Req() req: any) {
+    const me = await this.perm.resolve(req);
     if (!me.caps.canManage) throw new ForbiddenException('只有可管理级别可以查询人员');
     try {
       return { list: await this.perm.lookup(q) };
@@ -32,8 +32,8 @@ export class ConfigController {
 
   /** 读取整份配置；没有任何标签页权限时整页拦截 */
   @Get()
-  async read() {
-    const me = await this.perm.resolve();
+  async read(@Req() req: any) {
+    const me = await this.perm.resolve(req);
     if (!hasAnyRead(me.caps)) {
       throw new ForbiddenException('当前账号没有看板配置的维护权限，请联系管理员授权');
     }
@@ -46,8 +46,8 @@ export class ConfigController {
    * 防止绕过前端直接 PUT 提权。
    */
   @Put()
-  async save(@Body() body: DashboardConfig) {
-    const me = await this.perm.resolve();
+  async save(@Body() body: DashboardConfig, @Req() req: any) {
+    const me = await this.perm.resolve(req);
     if (!hasAnyWrite(me.caps)) {
       throw new ForbiddenException('当前账号只有查看权限，不能保存');
     }

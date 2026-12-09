@@ -136,7 +136,7 @@ function boardFromText(text: string): BoardKey | null {
 export default function ConfigPage() {
   const [tab, setTab] = useState<PageTab>('section');
   const [config, setConfig] = useState<DashboardConfig | null>(null);
-  const [storage, setStorage] = useState<'db' | 'default'>('default');
+  const [storage, setStorage] = useState<'db' | 'default' | 'file'>('default');
   const [message, setMessage] = useState('');
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -496,16 +496,29 @@ export default function ConfigPage() {
   const preview = pasteOpen ? parsePaste() : { rows: [], bad: 0 };
 
   if (denied) {
+    const platform: any = (window as any).__PLATFORM__;
+    const needLogin = !me?.userId && platform?.loginUrl;
     return (
       <div className="cfg-denied">
         <div className="cfg-denied-card">
-          <div className="cfg-denied-title">无维护权限</div>
+          <div className="cfg-denied-title">{needLogin ? '需要登录' : '无维护权限'}</div>
           <div className="cfg-denied-text">
-            当前账号没有被授予看板配置的维护权限。
-            {me?.message ? `（${me.message}）` : '请联系管理员把你的账号加入「看板配置-管理员」等角色。'}
+            {needLogin
+              ? '当前浏览器还没有飞书登录态，无法识别你的账号。点下方按钮用飞书账号登录后，再回到本页。'
+              : me?.message
+                ? `当前账号没有被授予看板配置的维护权限（${me.message}）`
+                : '当前账号没有被授予看板配置的维护权限，请联系管理员把你加入「权限管理」名单。'}
             <div className="cfg-denied-id">当前账号：{me?.userId ?? '未识别'}</div>
           </div>
-          <a className="cfg-btn cfg-btn--primary" href="./">返回看板</a>
+          {needLogin ? (
+            <a className="cfg-btn cfg-btn--primary" href={platform.loginUrl}>
+              去飞书登录
+            </a>
+          ) : (
+            <a className="cfg-btn cfg-btn--primary" href="./">
+              返回看板
+            </a>
+          )}
         </div>
       </div>
     );

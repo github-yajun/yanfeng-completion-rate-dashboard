@@ -55,13 +55,24 @@ export class ConfigPermissionService {
       .slice(0, 8);
   }
 
-  /** 当前登录用户 userId（平台在请求上下文里注入） */
-  currentUserId(): string | null {
+  /**
+   * 当前登录用户 userId。取值优先级：
+   * 1) 平台注入的 req.userContext.userId（网关带 x-suda-webuser 头时）
+   * 2) 请求上下文（RequestContextService，由平台中间件写入）
+   * 3) 页面透传头 x-app-user-id（线上未注入网关头时的兜底，见 README 的权限说明）
+   */
+  currentUserId(req?: any): string | null {
+    const fromReq = req?.userContext?.userId;
+    if (fromReq) return String(fromReq);
     try {
-      return this.ctx?.get?.('userId') ?? null;
+      const fromCtx = this.ctx?.get?.('userId');
+      if (fromCtx) return String(fromCtx);
     } catch {
-      return null;
+      /* ignore */
     }
+    const header = req?.headers?.['x-app-user-id'];
+    if (header) return String(header).trim();
+    return null;
   }
 
   /**
@@ -72,8 +83,8 @@ export class ConfigPermissionService {
    *   避免「谁都没有权限 → 谁也进不去 → 永远配不上」的死锁
    * - 白名单非空但找不到本人 → 没有权限（拦截页会显示 userId，方便管理员加人）
    */
-  async resolve(): Promise<ConfigMe> {
-    const userId = this.currentUserId();
+  async resolve(req?: any): Promise<ConfigMe> {
+    const userId = this.currentUserId(req);
     if (!userId) {
       return {
         userId: null,
@@ -160,8 +171,8 @@ export class ConfigPermissionService {
     });
   }
 
-  async caps(): Promise<ConfigCaps> {
-    return (await this.resolve()).caps;
+  async caps(req?: any): Promise<ConfigCaps> {
+    return (await this.resolve(req)).caps;
   }
 
   /** 按标签页权限裁剪提交内容：没有写权限的标签页一律保留库里的旧值 */
