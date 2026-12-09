@@ -77,6 +77,18 @@ export interface OwnerConfig {
 import type { MemberPerm } from './config-permission';
 
 /** 看板默认配置的完整形态（配置页编辑的就是这一份） */
+/** 班组长维护：一条产线一条记录（产线名称取 MES，不入库） */
+export interface LineLeaderConfig {
+  /** 产线代码（MES workCenterCode） */
+  lineCode: string;
+  /** 线别，如 A01 / B07 / F12 */
+  level: string;
+  /** 早班班组长 */
+  dayLeader: string;
+  /** 晚班班组长 */
+  nightLeader: string;
+}
+
 export interface DashboardConfig {
   /** 每个看板的副标题 */
   boards: Record<BoardKey, { subtitle: string }>;
@@ -86,6 +98,8 @@ export interface DashboardConfig {
   owners: OwnerConfig[];
   /** 休息制度清单，工序通过 rest 字段引用 key */
   restProfiles: RestProfileConfig[];
+  /** 班组长维护清单（产线代码 / 线别 / 早班 / 晚班班组长） */
+  leaders: LineLeaderConfig[];
   /** 配置页的授权名单（用户 + 级别 + 可访问标签页） */
   permissions: { members: MemberPerm[] };
 }

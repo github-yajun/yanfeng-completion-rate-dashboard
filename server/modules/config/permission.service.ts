@@ -197,6 +197,7 @@ export class ConfigPermissionService {
     if (tab === 'craft') return 'crafts';
     if (tab === 'station') return 'stations';
     if (tab === 'rest') return 'restProfiles';
+    if (tab === 'leader') return 'leaders';
     return 'owners';
   }
 }

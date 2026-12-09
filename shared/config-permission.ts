@@ -1,7 +1,7 @@
 /** 配置页可维护的标签页 */
-export type ConfigTab = 'section' | 'craft' | 'station' | 'rest' | 'owner';
+export type ConfigTab = 'section' | 'craft' | 'station' | 'rest' | 'owner' | 'leader';
 
-export const CONFIG_TABS: ConfigTab[] = ['section', 'craft', 'station', 'rest', 'owner'];
+export const CONFIG_TABS: ConfigTab[] = ['section', 'craft', 'station', 'rest', 'owner', 'leader'];
 
 /** 级别：可阅读 / 可编辑 / 可管理 */
 export type ConfigLevel = 'read' | 'edit' | 'manage';
@@ -52,6 +52,7 @@ const emptyTabs = (): Record<ConfigTab, Cap> => ({
   station: 'none',
   rest: 'none',
   owner: 'none',
+  leader: 'none',
 });
 
 export const emptyCaps = (): ConfigCaps => ({ tabs: emptyTabs(), canManage: false, level: null });
@@ -72,7 +73,7 @@ export function capsForMember(member: MemberPerm | undefined | null): ConfigCaps
 
 /** 管理员满权限（首次认领时用） */
 export const adminCaps = (): ConfigCaps => ({
-  tabs: { section: 'write', craft: 'write', station: 'write', rest: 'write', owner: 'write' },
+  tabs: { section: 'write', craft: 'write', station: 'write', rest: 'write', owner: 'write', leader: 'write' },
   canManage: true,
   level: 'manage',
 });
@@ -91,6 +92,20 @@ export const PROTECTED_ADMIN_NAME = '陈亚云';
  * 名单归一：保证固定管理员始终在场、且级别为 manage、标签页全开。
  * 读和写都过这一层，避免被误删/误降级后没人能进配置页。
  */
+/**
+ * 新增标签页时的兼容：原本拥有「全部既有标签页」的成员，自动获得新标签页，
+ * 避免新功能上线后所有人都看不到入口；只给全量成员补，部分授权的保持不动。
+ */
+const LEGACY_FULL_TABS: ConfigTab[] = ['section', 'craft', 'station', 'rest', 'owner'];
+export function backfillLeaderTab(members: MemberPerm[] | undefined | null): MemberPerm[] {
+  return (members ?? []).map((m) => {
+    const tabs = m?.tabs ?? [];
+    if (tabs.includes('leader')) return m;
+    const hasAll = LEGACY_FULL_TABS.every((t) => tabs.includes(t));
+    return hasAll ? { ...m, tabs: [...tabs, 'leader'] } : m;
+  });
+}
+
 export function enforceProtectedAdmin(members: MemberPerm[] | undefined | null): MemberPerm[] {
   const list = (members ?? []).filter((m) => String(m?.userId ?? '').trim() !== PROTECTED_ADMIN_ID);
   const existing = (members ?? []).find((m) => String(m?.userId ?? '').trim() === PROTECTED_ADMIN_ID);

@@ -19,11 +19,12 @@ import type {
   RestProfileConfig,
   SectionConfig,
   StationConfig,
+  LineLeaderConfig,
 } from '../../../../shared/dashboard-config';
 import { BOARD_KEYS, BOARD_LABELS } from '../../../../shared/dashboard-config';
 import './config.css';
 
-type TabKey = 'section' | 'craft' | 'station' | 'rest' | 'owner';
+type TabKey = 'section' | 'craft' | 'station' | 'rest' | 'owner' | 'leader';
 type PageTab = TabKey | 'perm';
 
 const TABS: { key: TabKey; label: string; hint: string }[] = [
@@ -32,6 +33,7 @@ const TABS: { key: TabKey; label: string; hint: string }[] = [
   { key: 'station', label: '工位维护', hint: '工位代码 + 产线代码；产线名称取自 MES，只读；同一工位可挂多条产线' },
   { key: 'rest', label: '休息制度维护', hint: '休息时间段按 24 小时制填写，如 06:30-06:45,08:45-09:00；休息时长为各段合计；无休息为内置默认、不可修改' },
   { key: 'owner', label: '负责人维护', hint: '项目 / 零件号 / 零件描述 / 负责人；只有零件号完全命中才显示负责人' },
+  { key: 'leader', label: '班组长维护', hint: '产线代码 / 线别为必填；班组长选填。产线名称取 MES，只读。线别显示在工位卡的产线代码右侧，班组长按当班（早班/晚班）显示在完成率下方' },
 ];
 
 /** 批量粘贴的列说明（工序编号不对外暴露，由系统生成） */
@@ -41,6 +43,7 @@ const PASTE_COLUMNS: Record<TabKey, string[]> = {
   station: ['工位代码', '产线代码', '工序名称'],
   rest: ['制度名称', '休息时间段 如 06:30-06:45,08:45-09:00'],
   owner: ['项目', '零件号', '零件描述', '负责人'],
+  leader: ['产线代码', '线别', '早班班组长', '晚班班组长'],
 };
 
 /** 看板 chip 用短名，避免长名把一行撑成三行 */
@@ -242,6 +245,7 @@ export default function ConfigPage() {
     if (tab === 'craft') return config.crafts;
     if (tab === 'station') return config.stations;
     if (tab === 'rest') return config.restProfiles;
+    if (tab === 'leader') return config.leaders ?? [];
     return config.owners;
   }, [config, tab]);
 
@@ -286,6 +290,7 @@ export default function ConfigPage() {
       else if (tab === 'craft') draft.crafts = keep as CraftConfig[];
       else if (tab === 'station') draft.stations = keep as StationConfig[];
       else if (tab === 'rest') draft.restProfiles = keep as RestProfileConfig[];
+      else if (tab === 'leader') draft.leaders = keep as LineLeaderConfig[];
       else draft.owners = keep as OwnerConfig[];
     });
     setSelected(new Set());
@@ -322,6 +327,9 @@ export default function ConfigPage() {
         let n = 1;
         while (d.restProfiles.some((x) => x.key === `r${n}`)) n += 1;
         d.restProfiles.unshift({ key: `r${n}`, label: '新休息制度', day: [], night: [] });
+      } else if (tab === 'leader') {
+        d.leaders = d.leaders ?? [];
+        d.leaders.unshift({ lineCode: '', level: '', dayLeader: '', nightLeader: '' });
       } else {
         d.owners.unshift({ project: '', part: '', desc: '', owner: '' });
       }
@@ -582,7 +590,9 @@ export default function ConfigPage() {
                       ? config.stations.length
                       : t.key === 'rest'
                         ? config.restProfiles.length
-                        : config.owners.length
+                        : t.key === 'leader'
+                          ? (config.leaders ?? []).length
+                          : config.owners.length
                 : 0}
             </span>
           </button>
@@ -849,6 +859,19 @@ export default function ConfigPage() {
                     <th>零件号</th>
                     <th>零件描述</th>
                     <th>负责人</th>
+                  </>
+                )}
+                {tab === 'leader' && (
+                  <>
+                    <th>
+                      产线代码 <i className="cfg-required">*</i>
+                    </th>
+                    <th>产线名称</th>
+                    <th>
+                      线别 <i className="cfg-required">*</i>
+                    </th>
+                    <th>早班班组长</th>
+                    <th>晚班班组长</th>
                   </>
                 )}
               </tr>
@@ -1167,6 +1190,59 @@ export default function ConfigPage() {
                           onChange={(e) =>
                             patch((d) => {
                               d.owners[i].owner = e.target.value;
+                            })
+                          }
+                        />
+                      </td>
+                    </>
+                  )}
+                  {tab === 'leader' && (
+                    <>
+                      <td>
+                        <input
+                          className="cfg-input cfg-input--mono"
+                          value={r.lineCode}
+                          placeholder="如 L28C108CB"
+                          onChange={(e) =>
+                            patch((d) => {
+                              d.leaders[i].lineCode = e.target.value.toUpperCase();
+                            })
+                          }
+                        />
+                      </td>
+                      <td className="cfg-line-name" title={lineNames[r.lineCode] ?? ''}>
+                        {lineNames[r.lineCode] ?? '—'}
+                      </td>
+                      <td>
+                        <input
+                          className="cfg-input"
+                          value={r.level}
+                          placeholder="如 A01"
+                          onChange={(e) =>
+                            patch((d) => {
+                              d.leaders[i].level = e.target.value.toUpperCase();
+                            })
+                          }
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="cfg-input"
+                          value={r.dayLeader}
+                          onChange={(e) =>
+                            patch((d) => {
+                              d.leaders[i].dayLeader = e.target.value;
+                            })
+                          }
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="cfg-input"
+                          value={r.nightLeader}
+                          onChange={(e) =>
+                            patch((d) => {
+                              d.leaders[i].nightLeader = e.target.value;
                             })
                           }
                         />

@@ -10,7 +10,7 @@ import type {
   OwnerConfig,
 } from '../../../shared/dashboard-config';
 import { DEFAULT_DASHBOARD_CONFIG } from './dashboard.defaults';
-import { enforceProtectedAdmin } from '../../../shared/config-permission';
+import { backfillLeaderTab, enforceProtectedAdmin } from '../../../shared/config-permission';
 
 /** 单行表：id 固定为 dashboard，整份配置存 jsonb */
 const TABLE = 'dashboard_config';
@@ -185,7 +185,7 @@ export class ConfigService {
     // 固定管理员无论库里存了什么，都要在场且可管理
     return {
       ...base,
-      permissions: { members: enforceProtectedAdmin(base.permissions?.members) },
+      permissions: { members: enforceProtectedAdmin(backfillLeaderTab(base.permissions?.members)) },
     };
   }
 
@@ -308,6 +308,17 @@ export class ConfigService {
   private mergeWithDefaults(input: Partial<DashboardConfig> | null | undefined): DashboardConfig {
     const base = DEFAULT_DASHBOARD_CONFIG;
     if (!input || typeof input !== 'object') return base;
+    const leaders = Array.isArray(input.leaders)
+      ? input.leaders
+          .map((l) => ({
+            lineCode: String(l?.lineCode ?? '').trim().toUpperCase(),
+            level: String(l?.level ?? '').trim(),
+            dayLeader: String(l?.dayLeader ?? '').trim(),
+            nightLeader: String(l?.nightLeader ?? '').trim(),
+          }))
+          .filter((l) => l.lineCode)
+      : base.leaders;
+
     const owners = Array.isArray(input.owners)
       ? input.owners
           .map((o): OwnerConfig => ({
@@ -323,6 +334,7 @@ export class ConfigService {
       crafts: Array.isArray(input.crafts) && input.crafts.length ? input.crafts : base.crafts,
       sections: Array.isArray(input.sections) ? input.sections : base.sections,
       stations: Array.isArray(input.stations) ? input.stations : base.stations,
+      leaders,
       owners,
       restProfiles:
         Array.isArray(input.restProfiles) && input.restProfiles.length

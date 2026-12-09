@@ -36,6 +36,10 @@ export interface Station {
   orderTotal: number;
   /** 卡片底部「项目：负责人」；空数组表示不渲染该行 */
   ownerTag: OwnerTagItem[];
+  /** 线别（显示在产线代码右侧，空串不渲染） */
+  lineLevel: string;
+  /** 当班班组长（显示在完成率下方靠右，空串不渲染） */
+  leader: string;
 }
 
 /** 工位卡片上的「项目：负责人」条目 */

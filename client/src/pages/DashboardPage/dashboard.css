@@ -164,3 +164,25 @@
 .yf-detail-table.has-owner th:nth-child(9) { width: 6%; }
 .yf-detail-table.has-owner th:nth-child(10) { width: 8%; }
 .yf-detail-table td.owner { color: var(--blue); }
+
+/* 线别：紧跟产线代码，字号字重与工位代码一致 */
+.yf-level {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--blue);
+  flex: 0 0 auto;
+}
+/* 完成率 + 班组长：右侧纵向排列，班组长靠右沉在完成率下方 */
+.yf-card-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+.yf-card-leader {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}

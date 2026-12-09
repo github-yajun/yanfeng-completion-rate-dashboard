@@ -151,6 +151,10 @@ interface StationAgg {
   orderTotal: number;
   /** 卡片右下角「项目：负责人」；空数组表示该工位当班没有命中负责人，不渲染该行 */
   ownerTag: OwnerTagItem[];
+  /** 线别（来自班组长维护，按产线代码匹配；空串表示未维护，前端隐藏） */
+  lineLevel: string;
+  /** 当班班组长（早班取 dayLeader、晚班取 nightLeader；空串表示未维护，前端隐藏） */
+  leader: string;
 }
 
 type HealthStatus = 'ok' | 'warn' | 'danger';
@@ -591,6 +595,8 @@ export class MesService {
       orders,
       orderTotal: rows.length,
       ownerTag: buildOwnerTag(orders),
+      lineLevel: '',
+      leader: '',
     };
   }
 
@@ -693,6 +699,24 @@ export class MesService {
         if (r) agg.set(batch[idx].key, r);
       });
     }
+
+    // 线别 / 当班班组长：按产线代码匹配「班组长维护」，早班取 dayLeader、晚班取 nightLeader
+    const leaderByLine = new Map<string, { level: string; dayLeader: string; nightLeader: string }>();
+    (cfg.leaders ?? []).forEach((l) => {
+      const code = String(l?.lineCode ?? '').trim().toUpperCase();
+      if (!code) return;
+      leaderByLine.set(code, {
+        level: String(l?.level ?? '').trim(),
+        dayLeader: String(l?.dayLeader ?? '').trim(),
+        nightLeader: String(l?.nightLeader ?? '').trim(),
+      });
+    });
+    agg.forEach((a) => {
+      const hit = leaderByLine.get(String(a.line ?? '').trim().toUpperCase());
+      if (!hit) return;
+      a.lineLevel = hit.level;
+      a.leader = win.night ? hit.nightLeader : hit.dayLeader;
+    });
 
     const sum = (arr: StationAgg[]) => ({
       plan: arr.reduce((s, x) => s + x.plan, 0),

@@ -144,10 +144,14 @@ function StationCard({
           <div className="yf-codes">
             <span className="yf-station">{s.station}</span>
             <span className="yf-line">{s.line}</span>
+            {s.lineLevel && <span className="yf-level">{s.lineLevel}</span>}
           </div>
           <div className="yf-desc">{s.desc}</div>
         </div>
-        <div className="yf-card-rate" style={{ color: text }}>{pct(s.rate)}%</div>
+        <div className="yf-card-right">
+          <div className="yf-card-rate" style={{ color: text }}>{pct(s.rate)}%</div>
+          {s.leader && <div className="yf-card-leader">班组长：{s.leader}</div>}
+        </div>
       </div>
       <div className="yf-track-bar">
         <div className="yf-fill" style={{ width: `${Math.min(100, Math.max(0, s.rate * 100))}%`, background: bar }} />

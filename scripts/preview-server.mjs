@@ -101,6 +101,33 @@ function previewMe(req) {
   return { userId: me.userId, userName: me.name, level: me.level, caps: PERM.capsForMember(me), source: 'whitelist' };
 }
 
+/** 预览用：按配置里的班组长清单，给每张工位卡补线别与当班班组长 */
+function enrichLeaders(data) {
+  if (!data) return;
+  let cfg;
+  try {
+    cfg = JSON.parse(readFileSync(CONFIG_FILE, 'utf8'));
+  } catch {
+    return;
+  }
+  const map = new Map();
+  (cfg.leaders ?? []).forEach((l) => {
+    const code = String(l?.lineCode ?? '').trim().toUpperCase();
+    if (code) map.set(code, l);
+  });
+  const isNight = /夜班|晚班/.test(String(data.shift ?? ''));
+  const visit = (st) => {
+    if (!st || typeof st !== 'object') return;
+    const hit = map.get(String(st.line ?? '').trim().toUpperCase());
+    st.lineLevel = hit ? String(hit.level ?? '') : st.lineLevel ?? '';
+    st.leader = hit ? String((isNight ? hit.nightLeader : hit.dayLeader) ?? '') : st.leader ?? '';
+  };
+  (data.groups ?? []).forEach((g) => (g.stations ?? []).forEach(visit));
+  (data.crafts ?? []).forEach((c) => (c.stations ?? []).forEach(visit));
+  (data.sections ?? []).forEach((s) => (s.stations ?? []).forEach(visit));
+  (data.stations ?? []).forEach(visit);
+}
+
 function sendJson(res, code, body) {
   const text = JSON.stringify(body);
   res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -180,6 +207,7 @@ const server = createServer(async (req, res) => {
     try {
       const all = JSON.parse(readFileSync(SNAPSHOT_FILE, 'utf8'));
       const data = all[board] ?? all.all;
+      enrichLeaders(data);
       return sendJson(res, 200, data);
     } catch (e) {
       return sendJson(res, 500, { error: { message: `快照不存在：${String(e?.message ?? e)}` } });

@@ -10,6 +10,7 @@ import type {
   SectionConfig,
 } from '../../../shared/dashboard-config';
 import { SOP_OWNER_SEED } from './sop-owner.seed';
+import { DEFAULT_LINE_LEADERS } from './line-leaders.defaults';
 
 
 /** 工序标识（同时作为前端分组的 key）；改为 string 以支持配置页新增工序 */
@@ -460,6 +461,7 @@ export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
     list.map(([station, line]) => ({ craft, station, line })),
   ),
   owners: SOP_OWNER_SEED.map((o) => ({ project: o.project, part: o.part, desc: o.desc, owner: o.owner })),
+  leaders: DEFAULT_LINE_LEADERS,
   restProfiles: DEFAULT_REST_PROFILES,
   // 空名单：第一个打开配置页的人自动成为管理员（见 ConfigPermissionService）
   // 出厂名单：与当前维护人员一致；后续在配置页「权限管理」里增删
