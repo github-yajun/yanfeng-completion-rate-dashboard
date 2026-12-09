@@ -160,15 +160,32 @@ function StationCard({
       </div>
       {/* 卡片最底部靠左：项目：负责人（多项目用 | 分隔）；无命中时整行不渲染 */}
       {s.ownerTag && s.ownerTag.length > 0 && (
-        <div
-          className="yf-card-owner"
-          title={s.ownerTag.map((o) => `${o.project}：${o.owner}`).join('  |  ')}
-        >
-          {s.ownerTag.map((o) => `${o.project}：${o.owner}`).join('  |  ')}
+        <div className="yf-card-owner" title={formatOwnerTag(s.ownerTag)}>
+          {formatOwnerTag(s.ownerTag)}
         </div>
       )}
     </div>
   );
+}
+
+/**
+ * 负责人标签：按人聚合同一项目 → "NA6 / NA5：张政"，不同人之间仍用 " | " 分隔。
+ * 例：[{NA6,张政},{NA5,张政},{NA6,李四}] → "NA6 / NA5：张政 | NA6：李四"
+ */
+function formatOwnerTag(ownerTag: { project: string; owner: string }[] | undefined): string {
+  if (!ownerTag || ownerTag.length === 0) return '';
+  const byOwner = new Map<string, string[]>();
+  ownerTag.forEach((o) => {
+    const owner = String(o?.owner ?? '').trim();
+    const project = String(o?.project ?? '').trim();
+    if (!owner) return;
+    const list = byOwner.get(owner) ?? [];
+    if (project && !list.includes(project)) list.push(project);
+    byOwner.set(owner, list);
+  });
+  return [...byOwner.entries()]
+    .map(([owner, projects]) => (projects.length ? `${projects.join(' / ')}：${owner}` : owner))
+    .join(' | ');
 }
 
 /** 指标卡：左侧色条统一用品牌原色（不做分级淡化） */
