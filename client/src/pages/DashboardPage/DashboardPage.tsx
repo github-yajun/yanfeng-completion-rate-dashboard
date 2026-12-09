@@ -190,7 +190,7 @@ function Metric({
   subColor,
 }: {
   label: string;
-  value: string;
+  value: React.ReactNode;
   color?: string;
   size?: number;
   sub?: string;
@@ -462,7 +462,15 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
         >
           <Metric
             label="计划 / 完成"
-            value={data ? `${fmt(data.overall.plan)} / ${fmt(data.overall.done)}` : '—'}
+            value={
+              data ? (
+                <>
+                  <span className="yf-metric-slash">{fmt(data.overall.plan)} /</span> {fmt(data.overall.done)}
+                </>
+              ) : (
+                '—'
+              )
+            }
             size={dense ? 17 : 22}
           />
           <Metric
