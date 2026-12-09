@@ -93,7 +93,8 @@
 .yf-fit .yf-group { flex: 1 1 auto; display: flex; flex-direction: column; min-height: min-content; }
 .yf-fit .yf-grid { flex: 1 1 auto; min-height: 0; grid-auto-rows: 1fr; }
 .yf-card { display: flex; flex-direction: column; }
-.yf-card-foot { margin-top: auto; }
+/* 工单 / 完成 / 合格率：固定在进度条下方，不随是否有负责人行而下移 */
+.yf-card-foot { margin-top: 0; }
 .yf-group { margin-bottom: 14px; }
 .yf-group-title { font-size: 18px; font-weight: 500; color: var(--blue); margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
 .yf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
