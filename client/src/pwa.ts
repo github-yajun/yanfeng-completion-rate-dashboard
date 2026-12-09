@@ -38,7 +38,36 @@ function ensureMeta(name: string, content: string) {
   document.head.appendChild(meta);
 }
 
+/**
+ * 隐藏平台注入在右下角的「妙搭生成」角标。
+ * 该角标由平台 AppContainer 无条件渲染（无 props 可关），且是纯文本 span，
+ * 这里按文本精确匹配隐藏；用 MutationObserver 兜底，防止重渲染后复活。
+ */
+function hideBuilderBadge() {
+  let pending = false;
+  const apply = () => {
+    pending = false;
+    document.querySelectorAll<HTMLElement>('#root span').forEach((el) => {
+      if (el.childElementCount !== 0 || (el.textContent ?? '').trim() !== '妙搭生成') return;
+      // 角标外层是一个 fixed 容器（隐藏文字后只剩小图标），要连容器一起隐藏
+      let box: HTMLElement | null = el;
+      while (box && box !== document.body && getComputedStyle(box).position !== 'fixed') {
+        box = box.parentElement;
+      }
+      (box && box !== document.body ? box : el).style.display = 'none';
+    });
+  };
+  const schedule = () => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(apply);
+  };
+  apply();
+  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+}
+
 export function setupPwa() {
+  hideBuilderBadge();
   const base = resolveBase();
 
   ensureLink('manifest', 'manifest.webmanifest');
