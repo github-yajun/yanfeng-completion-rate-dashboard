@@ -174,7 +174,7 @@ function StationCard({
             {s.downSince && <span className="yf-down-time">{fmtDownTime(s.downSince)}</span>}
           </div>
           {/* 停机原因：字号与产线名称一致，可多行 */}
-          {s.downReason && <div className="yf-down-reason">{s.downReason}</div>}
+          <div className="yf-down-reason">{s.downReason || '未填写原因'}</div>
         </div>
       )}
       <div className="yf-card-head">

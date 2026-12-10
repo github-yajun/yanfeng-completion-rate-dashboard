@@ -564,23 +564,54 @@ export class MesService implements OnModuleInit {
     return map;
   }
 
-  /** 从飞书多维表格拉取（必须带 automatic_fields，取响应体的 created_time） */
+  /** 毫秒时间戳 → 北京时间 'YYYY-MM-DD HH:mm:ss' */
+  private bjString(ms: number): string {
+    const d = new Date((ms || 0) + 8 * 60 * 60 * 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+  }
+
+  /** 飞书 tenant_access_token（进程内缓存，提前 5 分钟过期） */
+  private larkTokenCache: { token: string; exp: number } | null = null;
+
+  private async larkToken(): Promise<string> {
+    if (this.larkTokenCache && Date.now() < this.larkTokenCache.exp) return this.larkTokenCache.token;
+    const appId = process.env.LARK_APP_ID || process.env.FEISHU_APP_ID;
+    const appSecret = process.env.LARK_APP_SECRET || process.env.FEISHU_APP_SECRET;
+    if (!appId || !appSecret) throw new Error('缺少飞书应用凭据（LARK_APP_ID/LARK_APP_SECRET 或 FEISHU_APP_ID/FEISHU_APP_SECRET）');
+    const resp = await fetch('https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ app_id: appId, app_secret: appSecret }),
+    });
+    const json: any = await resp.json();
+    if (json?.code !== 0 || !json?.tenant_access_token) {
+      throw new Error(`获取 tenant_access_token 失败：code=${json?.code} msg=${json?.msg}`);
+    }
+    this.larkTokenCache = { token: json.tenant_access_token, exp: Date.now() + Math.max(60, (json.expire ?? 7200) - 300) * 1000 };
+    return this.larkTokenCache.token;
+  }
+
+  /**
+   * 从飞书多维表格拉取「产线状态上报」。
+   * 关键：必须带 automatic_fields=true，记录时间取响应体的 created_time（毫秒）。
+   */
   private async fetchLineStatusFromLark(): Promise<any[] | null> {
-    if (!process.env.LARK_APP_ID || !process.env.LARK_APP_SECRET) return null;
-    const { getLarkClient } = await import('../../common/lark-openapi');
-    const client = getLarkClient();
+    if (!(process.env.LARK_APP_ID || process.env.FEISHU_APP_ID)) return null;
     const appToken = process.env.LINE_STATUS_BASE_TOKEN || 'YVnEbPAHNalV4Nsxqj9cqhS3njR';
     const tableId = process.env.LINE_STATUS_TABLE_ID || 'tbl04AOzxkpC7bBs';
+    const token = await this.larkToken();
     const rows: any[] = [];
-    let pageToken: string | undefined;
+    let pageToken = '';
     for (let i = 0; i < 20; i += 1) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const resp: any = await (client as any).bitable.appTableRecord.list({
-        path: { app_token: appToken, table_id: tableId },
-        params: { page_size: 500, automatic_fields: true, ...(pageToken ? { page_token: pageToken } : {}) },
-      });
-      const data = resp?.data ?? resp;
-      const items: any[] = data?.items ?? [];
+      const url = new URL(`https://open.feishu.cn/open-apis/bitable/v1/apps/${appToken}/tables/${tableId}/records`);
+      url.searchParams.set('page_size', '500');
+      url.searchParams.set('automatic_fields', 'true');
+      if (pageToken) url.searchParams.set('page_token', pageToken);
+      const resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      const json: any = await resp.json();
+      if (json?.code !== 0) throw new Error(`读取多维表格失败：code=${json?.code} msg=${json?.msg}`);
+      const items: any[] = json?.data?.items ?? [];
       items.forEach((it) => {
         const f = it?.fields ?? {};
         const pick = (v: any): string => {
@@ -588,19 +619,21 @@ export class MesService implements OnModuleInit {
           if (v && typeof v === 'object') return v.text ?? v.name ?? '';
           return v == null ? '' : String(v);
         };
+        const startRaw = f['开始时间'];
+        const createdMs = Number(it?.created_time ?? 0) || 0;
         rows.push({
           line: pick(f['产线']).trim(),
           down: pick(f['是否停机']).trim() === '是',
           reason: pick(f['停机原因']).trim(),
-          startAt: pick(f['开始时间']) || null,
-          // 关键：记录时间 = 接口响应体的 created_time（毫秒）
-          recordMs: Number(it?.created_time ?? 0) || 0,
-          recordAt: it?.created_time ? new Date(Number(it.created_time)).toISOString() : null,
+          // 日期字段接口返回毫秒时间戳，统一转成北京时间字符串
+          startAt: typeof startRaw === 'number' ? this.bjString(startRaw) : pick(startRaw) || null,
+          recordMs: createdMs,
+          recordAt: createdMs ? this.bjString(createdMs) : null,
           recordId: it?.record_id,
         });
       });
-      if (!data?.has_more || !data?.page_token) break;
-      pageToken = data.page_token;
+      if (!json?.data?.has_more || !json?.data?.page_token) break;
+      pageToken = json.data.page_token;
     }
     return rows;
   }
