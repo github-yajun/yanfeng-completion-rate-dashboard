@@ -229,7 +229,13 @@ const server = createServer(async (req, res) => {
   // 静态资源：/app/<id>/assets/x 或 /assets/x
   let rel = path;
   if (rel.startsWith(BASE)) rel = rel.slice(BASE.length);
-  if (rel === '' || rel === '/') rel = '/index.html';
+  if (rel === '' || rel === '/' || rel === '/index.html') {
+    // 首页也走占位替换，否则 Router 的 basename 会是 "{{basename}}" 导致不渲染
+    const html = renderIndex();
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+    res.end(html);
+    return;
+  }
   const file = join(ROOT, rel);
   if (file.startsWith(ROOT) && existsSync(file) && statSync(file).isFile()) {
     res.writeHead(200, {

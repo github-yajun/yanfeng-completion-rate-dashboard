@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   fetchDashboard,
@@ -19,6 +20,17 @@ const DETAIL_AUTO_CLOSE = 6000;
  * 看板清单：副标题（为空表示该页不显示副标题）。
  * 页面之间不做底部导航，切换只走地址：/ = 全部工序、/smt-hjzp、/smt-slbd、/zpcj。
  */
+/** 副标题下拉菜单：每个条目标题 = 对应看板的副标题 */
+const SUBTITLE_MENU: { label: string; path: string; match: { board?: BoardKey; filter?: BoardFilter } }[] = [
+  { label: '银河路工厂', path: '/', match: { board: 'all' } },
+  { label: '自动装配线', path: '/smt-hjzp', match: { board: 'assembly' } },
+  { label: '烧录标定', path: '/smt-slbd', match: {} },
+  { label: '装配车间', path: '/zpcj', match: { board: 'zpcj' } },
+  { label: '注塑车间', path: '/zscj', match: { board: 'zscj' } },
+  { label: '异常停机', path: '/yctj', match: { board: 'all', filter: 'down' } },
+  { label: '延班生产', path: '/ybsc', match: { board: 'all', filter: 'handover' } },
+];
+
 const BOARDS: { key: BoardKey; subtitle: string }[] = [
   { key: 'all', subtitle: '' },
   { key: 'assembly', subtitle: '自动装配线 & 焊接' },
@@ -296,12 +308,19 @@ export default function DashboardPage({
   /** 专题看板：down=异常停机（只显示停机工位）；handover=延班生产（只显示延班工位） */
   filter?: BoardFilter;
 }) {
+  const currentMenu =
+    SUBTITLE_MENU.find(
+      (m) => (m.match.board ?? 'all') === board && (m.match.filter ?? undefined) === filter,
+    ) ?? SUBTITLE_MENU[0];
   const downOnly = filter === 'down';
   const handoverOnly = filter === 'handover';
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<Station | null>(null);
   // 视口宽度：手机端指标卡改为横向滚动，避免被挤成一字一行
+  const navigate = useNavigate();
+  // 副标题下拉菜单开关
+  const [menuOpen, setMenuOpen] = useState(false);
   const [__vw, setVw] = useState(() => (typeof window === 'undefined' ? 1440 : window.innerWidth));
   useEffect(() => {
     const onResize = () => setVw(window.innerWidth);
@@ -340,8 +359,8 @@ export default function DashboardPage({
 
   // 浏览器标签页标题：首页保持「计划完成率看板」，分工艺看板带后缀便于区分多标签
   useEffect(() => {
-    document.title = meta.subtitle ? `计划完成率看板 · ${meta.subtitle}` : '计划完成率看板';
-  }, [meta.subtitle]);
+    document.title = currentMenu.label ? `计划完成率看板 · ${currentMenu.label}` : '计划完成率看板';
+  }, [currentMenu.label]);
 
   // 布局判定：内容放得下时贴顶撑满并隐藏第二份；放不下时才进入可滚动模式（两份内容首尾相接）
   useLayoutEffect(() => {
@@ -555,25 +574,48 @@ export default function DashboardPage({
         <div className="yf-header">
           <div className="yf-logo"><img src={LOGO} alt="延锋" /></div>
           <div className="yf-title">
-            <div className="yf-t1">{downOnly ? '异常停机' : handoverOnly ? '延班生产' : '计划完成率看板'}</div>
-            {meta.subtitle && <div className="yf-t2">{meta.subtitle}</div>}
+            <div className="yf-t1">计划完成率看板</div>
+            <div className="yf-t2-wrap">
+              <button
+                type="button"
+                className="yf-t2 yf-t2-btn"
+                aria-haspopup="listbox"
+                aria-expanded={menuOpen}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen((v) => !v);
+                }}
+              >
+                {currentMenu.label}
+                <span className="yf-t2-caret" aria-hidden="true">{menuOpen ? '▴' : '▾'}</span>
+              </button>
+              {menuOpen && (
+                <div className="yf-submenu" role="listbox">
+                  {SUBTITLE_MENU.map((item) => (
+                    <button
+                      type="button"
+                      key={item.path}
+                      role="option"
+                      aria-selected={item.label === currentMenu.label}
+                      className={`yf-submenu-item${item.label === currentMenu.label ? ' is-active' : ''}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMenuOpen(false);
+                        navigate(item.path);
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
           <div className="yf-meta">
             <div className="yf-d">{data ? `${data.dateText} ${data.shift}` : '加载中…'}</div>
             <div className="yf-f">{data ? `获取数据 ${data.fetchTime}` : ''}</div>
           </div>
         </div>
-        {filter ? (
-          <div className={`yf-down-summary${handoverOnly ? ' is-handover' : ''}`}>
-            <span className="yf-down-summary-num">{filterCount}</span>
-            <span className="yf-down-summary-text">
-              {downOnly ? '个工位当前处于停机' : '个工位延班生产中'}
-            </span>
-            <span className="yf-down-summary-tip">
-              {downOnly ? '数据来源：产线状态上报（15 秒刷新）' : '判定：开班后仍未报工、且上一班最后报工在 10 分钟内'}
-            </span>
-          </div>
-        ) : (
         <div
           className={`yf-metrics${dense ? ' is-dense' : ''}${__isPhone ? ' is-scroll' : ''}`}
           style={
@@ -605,7 +647,6 @@ export default function DashboardPage({
           />
           {metricNodes}
         </div>
-        )}
       </div>
 
       <div className="yf-stage-wrap">

@@ -512,3 +512,57 @@
 .yf-down-summary.is-handover .yf-down-summary-text {
   color: #BA7517;
 }
+
+/* 副标题下拉菜单 */
+.yf-t2-wrap { position: relative; display: inline-block; margin-top: 4px; }
+.yf-t2-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  border-radius: 4px;
+}
+.yf-t2-btn:hover { background: rgba(0, 78, 162, 0.06); color: var(--blue); }
+.yf-t2-caret { font-size: 11px; color: var(--muted); }
+.yf-submenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  min-width: 168px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgba(0, 40, 90, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.yf-submenu-item {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 8px 12px;
+  font-size: 14px;
+  color: var(--text);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.yf-submenu-item:hover { background: rgba(0, 78, 162, 0.07); color: var(--blue); }
+.yf-submenu-item.is-active { color: var(--blue); font-weight: 600; background: rgba(0, 78, 162, 0.09); }
+@media (max-width: 720px) {
+  .yf-t2-btn { font-size: 12px; padding: 2px 4px; }
+  .yf-submenu { min-width: 140px; }
+  .yf-submenu-item { padding: 7px 10px; font-size: 13px; }
+}
