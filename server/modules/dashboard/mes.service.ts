@@ -163,6 +163,8 @@ interface StationAgg {
   down?: boolean;
   /** 停机原因（自由文本，可能较长） */
   downReason?: string;
+  /** 问题类型（选择题，来自同一张表） */
+  downType?: string;
   /** 停机起始时间（取表格「开始时间」，缺失时回落到记录时间） */
   downSince?: string;
   /** 线别（来自班组长维护，按产线代码匹配；空串表示未维护，前端隐藏） */
@@ -625,6 +627,7 @@ export class MesService implements OnModuleInit {
           line: pick(f['产线']).trim(),
           down: pick(f['是否停机']).trim() === '是',
           reason: pick(f['停机原因']).trim(),
+          type: pick(f['问题类型']).trim(),
           // 日期字段接口返回毫秒时间戳，统一转成北京时间字符串
           startAt: typeof startRaw === 'number' ? this.bjString(startRaw) : pick(startRaw) || null,
           recordMs: createdMs,
@@ -738,6 +741,7 @@ export class MesService implements OnModuleInit {
     const MARK_THRESHOLD = 30;
     const mark = (a: StationAgg, rec: any) => {
       a.down = true;
+      a.downType = rec.type || '';
       a.downReason = rec.reason || '';
       a.downSince = rec.startAt || rec.recordAt || '';
     };

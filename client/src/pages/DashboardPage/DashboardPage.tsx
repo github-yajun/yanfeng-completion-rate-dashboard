@@ -186,7 +186,9 @@ function StationCard({
             {s.downSince && <span className="yf-down-time">{fmtDownTime(s.downSince)}</span>}
           </div>
           {/* 停机原因：字号与产线名称一致，可多行 */}
-          <div className="yf-down-reason">{s.downReason || '未填写原因'}</div>
+          <div className="yf-down-reason">
+            {s.downType ? `${s.downType} · ${s.downReason || '未填写原因'}` : s.downReason || '未填写原因'}
+          </div>
         </div>
       )}
       <div className="yf-card-head">
@@ -321,6 +323,8 @@ export default function DashboardPage({
   const navigate = useNavigate();
   // 副标题下拉菜单开关
   const [menuOpen, setMenuOpen] = useState(false);
+  // 全厂停机/延班数量：菜单里"有才显示"的依据（非 all 看板时单独取一次 all）
+  const [menuStats, setMenuStats] = useState<{ down: number; han: number } | null>(null);
   const [__vw, setVw] = useState(() => (typeof window === 'undefined' ? 1440 : window.innerWidth));
   useEffect(() => {
     const onResize = () => setVw(window.innerWidth);
@@ -484,6 +488,25 @@ export default function DashboardPage({
   // 明细浮层的「负责人」列：整份明细里只要有任意一条命中就整列显示，否则整列不渲染
   const hasOwner = !!detail && detail.orders.some((o) => !!o.owner);
   const rawGroups = data?.groups || [];
+  useEffect(() => {
+    const count = (gs: any[]) => {
+      const all = gs.flatMap((g) => g.stations || []);
+      return { down: all.filter((x: any) => x.down).length, han: all.filter((x: any) => x.handover).length };
+    };
+    if (board === 'all') {
+      if (data) setMenuStats(count(data.groups || []));
+      return;
+    }
+    let alive = true;
+    fetchDashboard('all')
+      .then((d) => {
+        if (alive) setMenuStats(count(d.groups || []));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [board, data]);
   // 专题看板：在原有分组内过滤，分组名称与顺序保持不变
   const groups = filter
     ? rawGroups
@@ -591,7 +614,12 @@ export default function DashboardPage({
               </button>
               {menuOpen && (
                 <div className="yf-submenu" role="listbox">
-                  {SUBTITLE_MENU.map((item) => (
+                  {SUBTITLE_MENU.filter((item) => {
+                    // 没有停机 / 没有延班时，隐藏对应副标题
+                    if (item.label === '异常停机') return menuStats ? menuStats.down > 0 : true;
+                    if (item.label === '延班生产') return menuStats ? menuStats.han > 0 : true;
+                    return true;
+                  }).map((item) => (
                     <button
                       type="button"
                       key={item.path}

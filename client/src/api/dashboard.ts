@@ -44,6 +44,8 @@ export interface Station {
   down?: boolean;
   /** 停机原因 */
   downReason?: string;
+  /** 问题类型（与停机原因同行展示，位于其左侧） */
+  downType?: string;
   /** 停机起始时间（开始时间，缺失时用记录时间） */
   downSince?: string;
   /** 线别（显示在产线代码右侧，空串不渲染） */

@@ -52,6 +52,7 @@ const out = rows.map((r) => ({
   line: String(pick(r['产线']) || '').trim(),
   down: String(pick(r['是否停机']) || '').trim() === '是',
   reason: String(pick(r['停机原因']) || '').trim(),
+  type: String(pick(r['问题类型']) || '').trim(),
   startAt: pick(r['开始时间']) || null,
   // 记录时间：优先专用「记录时间」字段，其次系统「创建时间」；都没有时回落到「开始时间」
   recordAt: pick(r['记录时间']) || pick(r['创建时间']) || pick(r['开始时间']) || null,
