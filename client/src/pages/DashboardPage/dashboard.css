@@ -538,7 +538,8 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 40;
-  min-width: 168px;
+  width: max-content;
+  min-width: 132px;
   padding: 6px;
   background: var(--surface);
   border: 1px solid var(--border);

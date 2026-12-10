@@ -23,10 +23,11 @@ const DETAIL_AUTO_CLOSE = 6000;
 /** 副标题下拉菜单：每个条目标题 = 对应看板的副标题 */
 const SUBTITLE_MENU: { label: string; path: string; match: { board?: BoardKey; filter?: BoardFilter } }[] = [
   { label: '银河路工厂', path: '/', match: { board: 'all' } },
-  { label: '自动装配线', path: '/smt-hjzp', match: { board: 'assembly' } },
-  { label: '烧录标定', path: '/smt-slbd', match: {} },
   { label: '装配车间', path: '/zpcj', match: { board: 'zpcj' } },
   { label: '注塑车间', path: '/zscj', match: { board: 'zscj' } },
+  { label: 'SMT装配车间', path: '/smt-hjzp', match: { board: 'assembly' } },
+  { label: '烧录&标定车间', path: '/smt-slbd', match: { board: 'burncal' } },
+  // 以下两项按数据动态显示
   { label: '异常停机', path: '/yctj', match: { board: 'all', filter: 'down' } },
   { label: '延班生产', path: '/ybsc', match: { board: 'all', filter: 'handover' } },
 ];
@@ -313,7 +314,7 @@ export default function DashboardPage({
   const currentMenu =
     SUBTITLE_MENU.find(
       (m) => (m.match.board ?? 'all') === board && (m.match.filter ?? undefined) === filter,
-    ) ?? SUBTITLE_MENU[0];
+    ) ?? { label: '银河路工厂', path: '/', match: { board: 'all' } };
   const downOnly = filter === 'down';
   const handoverOnly = filter === 'handover';
   const [data, setData] = useState<DashboardData | null>(null);
@@ -325,6 +326,21 @@ export default function DashboardPage({
   const [menuOpen, setMenuOpen] = useState(false);
   // 全厂停机/延班数量：菜单里"有才显示"的依据（非 all 看板时单独取一次 all）
   const [menuStats, setMenuStats] = useState<{ down: number; han: number } | null>(null);
+  const submenuRef = useRef<HTMLDivElement | null>(null);
+  // 点击副标题背景框以外的任何位置，菜单收起
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      const box = submenuRef.current;
+      if (box && !box.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('touchstart', onDown);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('touchstart', onDown);
+    };
+  }, [menuOpen]);
   const [__vw, setVw] = useState(() => (typeof window === 'undefined' ? 1440 : window.innerWidth));
   useEffect(() => {
     const onResize = () => setVw(window.innerWidth);
@@ -598,7 +614,7 @@ export default function DashboardPage({
           <div className="yf-logo"><img src={LOGO} alt="延锋" /></div>
           <div className="yf-title">
             <div className="yf-t1">计划完成率看板</div>
-            <div className="yf-t2-wrap">
+            <div className="yf-t2-wrap" ref={submenuRef}>
               <button
                 type="button"
                 className="yf-t2 yf-t2-btn"
@@ -615,6 +631,8 @@ export default function DashboardPage({
               {menuOpen && (
                 <div className="yf-submenu" role="listbox">
                   {SUBTITLE_MENU.filter((item) => {
+                    // 当前正在看的副标题不出现在菜单里
+                    if (item.label === currentMenu.label) return false;
                     // 没有停机 / 没有延班时，隐藏对应副标题
                     if (item.label === '异常停机') return menuStats ? menuStats.down > 0 : true;
                     if (item.label === '延班生产') return menuStats ? menuStats.han > 0 : true;
@@ -644,6 +662,7 @@ export default function DashboardPage({
             <div className="yf-f">{data ? `获取数据 ${data.fetchTime}` : ''}</div>
           </div>
         </div>
+        {!filter && (
         <div
           className={`yf-metrics${dense ? ' is-dense' : ''}${__isPhone ? ' is-scroll' : ''}`}
           style={
@@ -675,6 +694,7 @@ export default function DashboardPage({
           />
           {metricNodes}
         </div>
+        )}
       </div>
 
       <div className="yf-stage-wrap">
