@@ -287,7 +287,7 @@ function Metric({
   );
 }
 
-export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
+export default function DashboardPage({ board = 'all', downOnly = false }: { board?: BoardKey; downOnly?: boolean }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<Station | null>(null);
@@ -454,7 +454,14 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
   const rules = data?.rules && Object.keys(data.rules).length > 0 ? data.rules : PASS_RULES;
   // 明细浮层的「负责人」列：整份明细里只要有任意一条命中就整列显示，否则整列不渲染
   const hasOwner = !!detail && detail.orders.some((o) => !!o.owner);
-  const groups = data?.groups || [];
+  const rawGroups = data?.groups || [];
+  // 异常停机看板：在原有分组内只保留「停机」工位，分组名称与顺序保持不变
+  const groups = downOnly
+    ? rawGroups
+        .map((g) => ({ ...g, stations: (g.stations || []).filter((x) => x.down) }))
+        .filter((g) => g.stations.length > 0)
+    : rawGroups;
+  const downCount = downOnly ? groups.reduce((n, g) => n + g.stations.length, 0) : 0;
   const sections = data?.sections || [];
   // 指标卡数量 = 计划/完成 + 整体 + 各工序分组 + 车间汇总
   const metricTotal = Math.max(1, groups.length + sections.length + 2);
@@ -535,7 +542,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
         <div className="yf-header">
           <div className="yf-logo"><img src={LOGO} alt="延锋" /></div>
           <div className="yf-title">
-            <div className="yf-t1">计划完成率看板</div>
+            <div className="yf-t1">{downOnly ? '异常停机' : '计划完成率看板'}</div>
             {meta.subtitle && <div className="yf-t2">{meta.subtitle}</div>}
           </div>
           <div className="yf-meta">
@@ -543,6 +550,13 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
             <div className="yf-f">{data ? `获取数据 ${data.fetchTime}` : ''}</div>
           </div>
         </div>
+        {downOnly ? (
+          <div className="yf-down-summary">
+            <span className="yf-down-summary-num">{downCount}</span>
+            <span className="yf-down-summary-text">个工位当前处于停机</span>
+            <span className="yf-down-summary-tip">数据来源：产线状态上报（15 秒刷新）</span>
+          </div>
+        ) : (
         <div
           className={`yf-metrics${dense ? ' is-dense' : ''}${__isPhone ? ' is-scroll' : ''}`}
           style={
@@ -574,6 +588,7 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
           />
           {metricNodes}
         </div>
+        )}
       </div>
 
       <div className="yf-stage-wrap">
@@ -582,7 +597,9 @@ export default function DashboardPage({ board = 'all' }: { board?: BoardKey }) {
           <div className="yf-content" ref={contentRef}>
             {error && <div className="yf-error">MES 数据获取失败：{error}（60 秒后自动重试）</div>}
             {!data && !error && <div className="yf-error">正在从 MES 获取当班工单数据…</div>}
-            {data && groups.length === 0 && <div className="yf-error">当班暂无计入的工单</div>}
+            {data && groups.length === 0 && (
+              <div className="yf-error">{downOnly ? '当前没有停机工位' : '当班暂无计入的工单'}</div>
+            )}
             {groupNodes}
           </div>
           {/* 第二份内容只在自动滚动时渲染：手动滚动期间不生成，避免看到重复卡片 */}

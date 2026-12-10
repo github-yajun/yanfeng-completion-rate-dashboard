@@ -26,6 +26,8 @@ const RoutesComponent = () => {
         <Route path="smt-slbd" element={<BurnCalPage />} />
         <Route path="zpcj" element={<DashboardPage board="zpcj" />} />
         <Route path="zscj" element={<DashboardPage board="zscj" />} />
+        {/* 异常停机看板：全厂停机工位，按原工序分组展示 */}
+        <Route path="yctj" element={<DashboardPage board="all" downOnly />} />
       </Route>
       {/* 配置页不进 Dashboard 布局：整页独立，避免被看板的滚动容器裁切 */}
       <Route path="config" element={<ConfigPage />} />
