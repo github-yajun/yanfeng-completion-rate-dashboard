@@ -626,7 +626,6 @@ export default function DashboardPage({
                 }}
               >
                 {currentMenu.label}
-                <span className="yf-t2-caret" aria-hidden="true">{menuOpen ? '▴' : '▾'}</span>
               </button>
               {menuOpen && (
                 <div className="yf-submenu" role="listbox">

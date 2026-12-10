@@ -556,7 +556,11 @@
 .yf-submenu-item {
   border: 0;
   background: transparent;
-  text-align: left;
+  /* 所有条目按最宽项（烧录&标定车间）的宽度横向均匀分布：首字靠左、末字靠右 */
+  text-align: justify;
+  text-align-last: justify;
+  text-justify: inter-character;
+  width: 100%;
   padding: 8px 12px;
   font-size: 14px;
   color: var(--text);
