@@ -110,6 +110,12 @@ function statusColor(status: string): [string, string] {
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US');
+/** 停机时间展示格式：MM/DD hh:mm */
+const fmtDownTime = (t?: string) => {
+  if (!t) return '';
+  const m = String(t).replace('T', ' ').match(/^(\d{4})-(\d{2})-(\d{2})[ ](\d{2}):(\d{2})/);
+  return m ? `${m[2]}/${m[3]} ${m[4]}:${m[5]}` : String(t);
+};
 const pct = (r: number) => (r * 100).toFixed(1);
 /** 合格率：null（完成数为 0）显示「—」；统一保留 2 位小数，便于分辨 98.99% / 99.00% / 99.01% 这类窄带边界 */
 const pass = (r: number | null) => (r === null ? '—' : `${(r * 100).toFixed(2)}%`);
@@ -160,6 +166,17 @@ function StationCard({
 
   return (
     <div className="yf-card" onClick={(e) => onClick(e, s)}>
+      {s.down && (
+        <div className="yf-down-block">
+          {/* 停机状态：靠左「停机」+ 靠右停机时间（与完成率同字号、红色） */}
+          <div className="yf-down-row">
+            <span className="yf-down-tag">停机</span>
+            {s.downSince && <span className="yf-down-time">{fmtDownTime(s.downSince)}</span>}
+          </div>
+          {/* 停机原因：字号与产线名称一致，可多行 */}
+          {s.downReason && <div className="yf-down-reason">{s.downReason}</div>}
+        </div>
+      )}
       <div className="yf-card-head">
         <div className="yf-card-id">
           <div className="yf-codes">

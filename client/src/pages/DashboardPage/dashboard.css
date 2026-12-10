@@ -450,3 +450,32 @@
   scrollbar-width: none;
 }
 .yf-detail-scroll::-webkit-scrollbar { display: none; }
+
+/* ===== 停机标记（数据来自「产线状态上报」多维表格） ===== */
+.yf-down-block { margin-bottom: 4px; }
+.yf-down-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+  /* 字号与完成率一致 */
+  font-size: 15px;
+  font-weight: 500;
+  color: #C63527;
+}
+.yf-down-tag { white-space: nowrap; }
+.yf-down-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.yf-down-reason {
+  /* 字号与产线名称一致，可多行完整显示 */
+  font-size: 12px;
+  color: #C63527;
+  line-height: 1.35;
+  margin-bottom: 3px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  /* 与手机端完成率字号保持一致 */
+  .yf-down-row { font-size: 14px; }
+}

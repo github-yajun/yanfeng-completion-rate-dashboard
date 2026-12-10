@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { promises as fsp } from 'node:fs';
+import { join } from 'node:path';
 
 /**
  * MES 直连服务（基于实测 HTTP 协议，绕开 Linux ELF 二进制）
@@ -157,6 +159,12 @@ interface StationAgg {
   lastModifyMs?: number;
   /** 存在延班：本班次内该产线上班延班时长（毫秒，>0 表示上一班在本班开班后仍生产了这么久） */
   overrunMs?: number;
+  /** 停机：来自「产线状态上报」多维表格，按产线代码精确命中 */
+  down?: boolean;
+  /** 停机原因（自由文本，可能较长） */
+  downReason?: string;
+  /** 停机起始时间（取表格「开始时间」，缺失时回落到记录时间） */
+  downSince?: string;
   /** 线别（来自班组长维护，按产线代码匹配；空串表示未维护，前端隐藏） */
   lineLevel: string;
   /** 当班班组长（早班取 dayLeader、晚班取 nightLeader；空串表示未维护，前端隐藏） */
@@ -227,6 +235,10 @@ export class MesService {
   private lineNameCache = new Map<string, string>();
   /** 上一班最后报工时间缓存：key = 产线|上一班起点，TTL 60s */
   private prevModifyCache = new Map<string, { at: number; ms: number }>();
+  /** 「产线状态上报」缓存（.cache/line-status.json，由 scripts/fetch-line-status.mjs 刷新） */
+  private lineStatusCache: { at: number; mtimeMs: number; map: Map<string, any> } | null = null;
+  /** 停机起始时间→现在 的累计生产数量缓存：key=产线|起始时间，TTL 60s */
+  private prodQtyCache = new Map<string, { at: number; qty: number }>();
   // 产线代码 → 产线名称全表（配置页展示用），10 分钟缓存
   private lineNameAll: Record<string, string> = {};
   private lineNameAllAt = 0;
@@ -524,6 +536,157 @@ export class MesService {
 
     this.snInflight.set(workOrderNo, task);
     return task;
+  }
+
+
+  /**
+   * 读取「产线状态上报」停机数据（本地缓存文件）。
+   * 每个产线只保留记录时间最新的一条；文件变更或超过 60 秒重新加载。
+   */
+  private async lineStatusMap(): Promise<Map<string, any>> {
+    const file = join(process.cwd(), '.cache', 'line-status.json');
+    try {
+      const st = await fsp.stat(file);
+      if (this.lineStatusCache && this.lineStatusCache.mtimeMs === st.mtimeMs && Date.now() - this.lineStatusCache.at < 60_000) {
+        return this.lineStatusCache.map;
+      }
+      const raw = await fsp.readFile(file, 'utf8');
+      const parsed = JSON.parse(raw);
+      const map = new Map<string, any>();
+      for (const r of parsed?.rows ?? []) {
+        const line = String(r?.line ?? '').trim().toUpperCase();
+        if (!line) continue;
+        const ms = this.parseMesTime(r.recordAt);
+        const prev = map.get(line);
+        if (!prev || ms > prev.recordMs) {
+          map.set(line, {
+            line,
+            down: !!r.down,
+            reason: String(r.reason ?? ''),
+            startAt: r.startAt || null,
+            recordAt: r.recordAt || null,
+            recordMs: ms,
+          });
+        }
+      }
+      this.lineStatusCache = { at: Date.now(), mtimeMs: st.mtimeMs, map };
+      return map;
+    } catch {
+      return this.lineStatusCache?.map ?? new Map();
+    }
+  }
+
+  /** 任意时间写法 → MES 需要的 "YYYY-MM-DD HH:mm:ss"（北京时间） */
+  private toMesTime(raw: string): string {
+    const ms = this.parseMesTime(raw);
+    const d = new Date((ms || Date.now()) + 8 * 60 * 60 * 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+  }
+
+  /** 某产线在 [since, now] 期间的累计生产数量（MES 报工记录 qty 求和） */
+  private async prodQtySince(line: string, sinceRaw: string, threshold = 30): Promise<number> {
+    const sinceIso = this.toMesTime(sinceRaw);
+    const key = `${line}|${sinceIso}`;
+    const hit = this.prodQtyCache.get(key);
+    if (hit && Date.now() - hit.at < 60_000) return hit.qty;
+    const fmt = (d: Date) => {
+      const bj = new Date(d.getTime() + 8 * 60 * 60 * 1000);
+      const pad = (n: number) => String(n).padStart(2, '0');
+      return `${bj.getUTCFullYear()}-${pad(bj.getUTCMonth() + 1)}-${pad(bj.getUTCDate())} ${pad(bj.getUTCHours())}:${pad(bj.getUTCMinutes())}:${pad(bj.getUTCSeconds())}`;
+    };
+    let total = 0;
+    // 只需要判断"是否超过阈值"，累计超过即可提前返回，避免翻完所有页
+    const PAGE = 100;
+    for (let page = 1; page <= 8; page += 1) {
+      const data: any = await this.mesGet('/mes/ext/report/mesProductionRecord/query', {
+        currentPage: String(page),
+        pageSize: String(PAGE),
+        ascOrDesc: '2',
+        isValid: '1',
+        orderByParam: 'createDatetime',
+        workOrderNo: '',
+        partNo: '',
+        partNoQueryMode: '1',
+        workCenterCodeQueryMode: '1',
+        partName: '',
+        equipmentCode: '',
+        productSn: '',
+        custSn: '',
+        equipmentName: '',
+        mouldNo: '',
+        shiftGroup: '',
+        isTest: '',
+        isComplete: '',
+        workCenterCode: line,
+        workCellCode: '',
+        orderFlag: '',
+        organizeCode: this.organizeCode,
+        completeDateTimeStart: sinceIso,
+        completeDateTimeEnd: fmt(new Date()),
+        reportStatusList: '',
+      });
+      const rows = (data?.resultList ?? []) as any[];
+      rows.forEach((r) => {
+        if (String(r?.workCenterCode ?? '').trim().toUpperCase() !== line.toUpperCase()) return;
+        total += Number(r?.qty ?? 0) || 0;
+      });
+      if (total > threshold) break;
+      const totalCount = Number(data?.totalCount ?? 0);
+      if (rows.length < PAGE || page * PAGE >= totalCount) break;
+    }
+    this.prodQtyCache.set(key, { at: Date.now(), qty: total });
+    return total;
+  }
+
+  /**
+   * 停机标记规则（对应需求 1.1 / 1.2 / 1.3 / 1.4）：
+   *  - 无命中记录：不标记
+   *  - 最新记录在本班：是停机→标记；否→不标记
+   *  - 最新记录不在本班：无工单→不标记；有工单且无完成数→标记；
+   *    有工单且有完成数→自停机起始时间起累计生产量 >30 取消标记，否则标记
+   */
+  private async applyDownStatus(agg: Map<string, StationAgg>, win: { start: string; base: number }): Promise<void> {
+    const statusMap = await this.lineStatusMap();
+    if (statusMap.size === 0) return;
+    const shiftStartMs = new Date(`${win.start.replace(' ', 'T')}+08:00`).getTime();
+    const MARK_THRESHOLD = 30;
+    const mark = (a: StationAgg, rec: any) => {
+      a.down = true;
+      a.downReason = rec.reason || '';
+      a.downSince = rec.startAt || rec.recordAt || '';
+    };
+    const pending: Array<{ a: StationAgg; rec: any }> = [];
+    agg.forEach((a) => {
+      const rec = statusMap.get(String(a.line ?? '').trim().toUpperCase());
+      if (!rec) return; // 1.2 / 1.4
+      if (rec.recordMs >= shiftStartMs) {
+        if (rec.down) mark(a, rec); // 1.1.1
+        return; // 1.1.2.x
+      }
+      // 1.3：最新记录不在本班
+      if (!(a.plan > 0)) return; // 无工单 → 无变化
+      if (a.done === 0) {
+        mark(a, rec); // 1.3.1.1
+        return;
+      }
+      pending.push({ a, rec }); // 1.3.1.2 需要查累计生产量
+    });
+    const BATCH = 6;
+    for (let i = 0; i < pending.length; i += BATCH) {
+      await Promise.all(
+        pending.slice(i, i + BATCH).map(async ({ a, rec }) => {
+          try {
+            const since = rec.startAt || rec.recordAt;
+            const qty = await this.prodQtySince(a.line, since, MARK_THRESHOLD);
+            if (qty <= MARK_THRESHOLD) mark(a, rec); // 1.3.1.2.2
+          } catch (e: any) {
+            this.logger.warn(`产线 ${a.line} 停机生产量查询失败：${e?.message ?? e}`);
+            mark(a, rec); // 查不到按仍停机处理，避免漏报
+          }
+        }),
+      );
+    }
   }
 
   /** MES 返回行的统一过滤规则（产线精确匹配 / 有效状态 / 未删除 / 排除 COGI） */
@@ -889,6 +1052,9 @@ export class MesService {
       a.lineLevel = hit.level;
       a.leader = isNightShift ? hit.nightLeader : hit.dayLeader;
     });
+
+    // 停机标记：来自「产线状态上报」多维表格（规则见 applyDownStatus 注释）
+    await this.applyDownStatus(agg, win);
 
     // 延班卡片展示的是上一班数据，不计入当班整体汇总（避免当班完成数虚高）
     const sum = (arr: StationAgg[]) => ({

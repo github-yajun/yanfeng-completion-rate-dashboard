@@ -40,6 +40,12 @@ export interface Station {
   handover?: boolean;
   /** 存在延班：上一班在本班开班后仍生产超过 1 小时（毫秒时长） */
   overrunMs?: number;
+  /** 停机：来自「产线状态上报」表，按产线代码精确命中 */
+  down?: boolean;
+  /** 停机原因 */
+  downReason?: string;
+  /** 停机起始时间（开始时间，缺失时用记录时间） */
+  downSince?: string;
   /** 线别（显示在产线代码右侧，空串不渲染） */
   lineLevel: string;
   /** 当班班组长（显示在完成率下方靠右，空串不渲染） */
