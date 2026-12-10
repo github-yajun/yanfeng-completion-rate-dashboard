@@ -287,7 +287,17 @@ function Metric({
   );
 }
 
-export default function DashboardPage({ board = 'all', downOnly = false }: { board?: BoardKey; downOnly?: boolean }) {
+type BoardFilter = 'down' | 'handover';
+export default function DashboardPage({
+  board = 'all',
+  filter,
+}: {
+  board?: BoardKey;
+  /** 专题看板：down=异常停机（只显示停机工位）；handover=延班生产（只显示延班工位） */
+  filter?: BoardFilter;
+}) {
+  const downOnly = filter === 'down';
+  const handoverOnly = filter === 'handover';
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<Station | null>(null);
@@ -455,13 +465,16 @@ export default function DashboardPage({ board = 'all', downOnly = false }: { boa
   // 明细浮层的「负责人」列：整份明细里只要有任意一条命中就整列显示，否则整列不渲染
   const hasOwner = !!detail && detail.orders.some((o) => !!o.owner);
   const rawGroups = data?.groups || [];
-  // 异常停机看板：在原有分组内只保留「停机」工位，分组名称与顺序保持不变
-  const groups = downOnly
+  // 专题看板：在原有分组内过滤，分组名称与顺序保持不变
+  const groups = filter
     ? rawGroups
-        .map((g) => ({ ...g, stations: (g.stations || []).filter((x) => x.down) }))
+        .map((g) => ({
+          ...g,
+          stations: (g.stations || []).filter((x) => (downOnly ? x.down : x.handover)),
+        }))
         .filter((g) => g.stations.length > 0)
     : rawGroups;
-  const downCount = downOnly ? groups.reduce((n, g) => n + g.stations.length, 0) : 0;
+  const filterCount = filter ? groups.reduce((n, g) => n + g.stations.length, 0) : 0;
   const sections = data?.sections || [];
   // 指标卡数量 = 计划/完成 + 整体 + 各工序分组 + 车间汇总
   const metricTotal = Math.max(1, groups.length + sections.length + 2);
@@ -542,7 +555,7 @@ export default function DashboardPage({ board = 'all', downOnly = false }: { boa
         <div className="yf-header">
           <div className="yf-logo"><img src={LOGO} alt="延锋" /></div>
           <div className="yf-title">
-            <div className="yf-t1">{downOnly ? '异常停机' : '计划完成率看板'}</div>
+            <div className="yf-t1">{downOnly ? '异常停机' : handoverOnly ? '延班生产' : '计划完成率看板'}</div>
             {meta.subtitle && <div className="yf-t2">{meta.subtitle}</div>}
           </div>
           <div className="yf-meta">
@@ -550,11 +563,15 @@ export default function DashboardPage({ board = 'all', downOnly = false }: { boa
             <div className="yf-f">{data ? `获取数据 ${data.fetchTime}` : ''}</div>
           </div>
         </div>
-        {downOnly ? (
-          <div className="yf-down-summary">
-            <span className="yf-down-summary-num">{downCount}</span>
-            <span className="yf-down-summary-text">个工位当前处于停机</span>
-            <span className="yf-down-summary-tip">数据来源：产线状态上报（15 秒刷新）</span>
+        {filter ? (
+          <div className={`yf-down-summary${handoverOnly ? ' is-handover' : ''}`}>
+            <span className="yf-down-summary-num">{filterCount}</span>
+            <span className="yf-down-summary-text">
+              {downOnly ? '个工位当前处于停机' : '个工位延班生产中'}
+            </span>
+            <span className="yf-down-summary-tip">
+              {downOnly ? '数据来源：产线状态上报（15 秒刷新）' : '判定：开班后仍未报工、且上一班最后报工在 10 分钟内'}
+            </span>
           </div>
         ) : (
         <div
@@ -598,7 +615,9 @@ export default function DashboardPage({ board = 'all', downOnly = false }: { boa
             {error && <div className="yf-error">MES 数据获取失败：{error}（60 秒后自动重试）</div>}
             {!data && !error && <div className="yf-error">正在从 MES 获取当班工单数据…</div>}
             {data && groups.length === 0 && (
-              <div className="yf-error">{downOnly ? '当前没有停机工位' : '当班暂无计入的工单'}</div>
+              <div className="yf-error">
+                {downOnly ? '当前没有停机工位' : handoverOnly ? '当前没有延班生产工位' : '当班暂无计入的工单'}
+              </div>
             )}
             {groupNodes}
           </div>
