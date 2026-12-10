@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { promises as fsp } from 'node:fs';
 import { join } from 'node:path';
 
@@ -224,7 +224,7 @@ function buildOwnerTag(orders: WorkOrderRow[]): OwnerTagItem[] {
 }
 
 @Injectable()
-export class MesService {
+export class MesService implements OnModuleInit {
   private readonly logger = new Logger(MesService.name);
 
   constructor(private readonly config: ConfigService) {}
@@ -235,8 +235,14 @@ export class MesService {
   private lineNameCache = new Map<string, string>();
   /** 上一班最后报工时间缓存：key = 产线|上一班起点，TTL 60s */
   private prevModifyCache = new Map<string, { at: number; ms: number }>();
-  /** 「产线状态上报」缓存（.cache/line-status.json，由 scripts/fetch-line-status.mjs 刷新） */
-  private lineStatusCache: { at: number; mtimeMs: number; map: Map<string, any> } | null = null;
+  /**
+   * 「产线状态上报」实时数据：优先走飞书开放接口（响应体 created_time 作为记录时间），
+   * 每 15 秒刷新一次；本地无 LARK_APP_ID/SECRET 时回落到 .cache/line-status.json。
+   */
+  private lineStatusMapCache = new Map<string, any>();
+  private lineStatusAt = 0;
+  private lineStatusInflight: Promise<void> | null = null;
+  private lineStatusTimer: NodeJS.Timeout | null = null;
   /** 停机起始时间→现在 的累计生产数量缓存：key=产线|起始时间，TTL 60s */
   private prodQtyCache = new Map<string, { at: number; qty: number }>();
   // 产线代码 → 产线名称全表（配置页展示用），10 分钟缓存
@@ -539,41 +545,86 @@ export class MesService {
   }
 
 
-  /**
-   * 读取「产线状态上报」停机数据（本地缓存文件）。
-   * 每个产线只保留记录时间最新的一条；文件变更或超过 60 秒重新加载。
-   */
-  private async lineStatusMap(): Promise<Map<string, any>> {
-    const file = join(process.cwd(), '.cache', 'line-status.json');
-    try {
-      const st = await fsp.stat(file);
-      if (this.lineStatusCache && this.lineStatusCache.mtimeMs === st.mtimeMs && Date.now() - this.lineStatusCache.at < 60_000) {
-        return this.lineStatusCache.map;
-      }
-      const raw = await fsp.readFile(file, 'utf8');
-      const parsed = JSON.parse(raw);
-      const map = new Map<string, any>();
-      for (const r of parsed?.rows ?? []) {
-        const line = String(r?.line ?? '').trim().toUpperCase();
-        if (!line) continue;
-        const ms = this.parseMesTime(r.recordAt);
-        const prev = map.get(line);
-        if (!prev || ms > prev.recordMs) {
-          map.set(line, {
-            line,
-            down: !!r.down,
-            reason: String(r.reason ?? ''),
-            startAt: r.startAt || null,
-            recordAt: r.recordAt || null,
-            recordMs: ms,
-          });
-        }
-      }
-      this.lineStatusCache = { at: Date.now(), mtimeMs: st.mtimeMs, map };
-      return map;
-    } catch {
-      return this.lineStatusCache?.map ?? new Map();
+  onModuleInit() {
+    // 每 15 秒拉一次「产线状态上报」
+    this.refreshLineStatus();
+    this.lineStatusTimer = setInterval(() => void this.refreshLineStatus(), 15_000);
+    if (typeof this.lineStatusTimer.unref === 'function') this.lineStatusTimer.unref();
+  }
+
+  private buildLineStatusMap(rows: any[]): Map<string, any> {
+    const map = new Map<string, any>();
+    for (const r of rows) {
+      const line = String(r?.line ?? '').trim().toUpperCase();
+      if (!line) continue;
+      const ms = r.recordMs ?? this.parseMesTime(r.recordAt);
+      const prev = map.get(line);
+      if (!prev || ms > prev.recordMs) map.set(line, { ...r, line, recordMs: ms });
     }
+    return map;
+  }
+
+  /** 从飞书多维表格拉取（必须带 automatic_fields，取响应体的 created_time） */
+  private async fetchLineStatusFromLark(): Promise<any[] | null> {
+    if (!process.env.LARK_APP_ID || !process.env.LARK_APP_SECRET) return null;
+    const { getLarkClient } = await import('../../common/lark-openapi');
+    const client = getLarkClient();
+    const appToken = process.env.LINE_STATUS_BASE_TOKEN || 'YVnEbPAHNalV4Nsxqj9cqhS3njR';
+    const tableId = process.env.LINE_STATUS_TABLE_ID || 'tbl04AOzxkpC7bBs';
+    const rows: any[] = [];
+    let pageToken: string | undefined;
+    for (let i = 0; i < 20; i += 1) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const resp: any = await (client as any).bitable.appTableRecord.list({
+        path: { app_token: appToken, table_id: tableId },
+        params: { page_size: 500, automatic_fields: true, ...(pageToken ? { page_token: pageToken } : {}) },
+      });
+      const data = resp?.data ?? resp;
+      const items: any[] = data?.items ?? [];
+      items.forEach((it) => {
+        const f = it?.fields ?? {};
+        const pick = (v: any): string => {
+          if (Array.isArray(v)) return v.map((x: any) => (x && typeof x === 'object' ? x.text ?? x.name ?? '' : String(x))).join('/');
+          if (v && typeof v === 'object') return v.text ?? v.name ?? '';
+          return v == null ? '' : String(v);
+        };
+        rows.push({
+          line: pick(f['产线']).trim(),
+          down: pick(f['是否停机']).trim() === '是',
+          reason: pick(f['停机原因']).trim(),
+          startAt: pick(f['开始时间']) || null,
+          // 关键：记录时间 = 接口响应体的 created_time（毫秒）
+          recordMs: Number(it?.created_time ?? 0) || 0,
+          recordAt: it?.created_time ? new Date(Number(it.created_time)).toISOString() : null,
+          recordId: it?.record_id,
+        });
+      });
+      if (!data?.has_more || !data?.page_token) break;
+      pageToken = data.page_token;
+    }
+    return rows;
+  }
+
+  private async refreshLineStatus(): Promise<void> {
+    if (this.lineStatusInflight) return this.lineStatusInflight;
+    this.lineStatusInflight = (async () => {
+      try {
+        let rows = await this.fetchLineStatusFromLark();
+        if (!rows) {
+          // 本地无飞书应用凭据：回落到脚本生成的缓存文件
+          const file = join(process.cwd(), '.cache', 'line-status.json');
+          const raw = await fsp.readFile(file, 'utf8');
+          rows = JSON.parse(raw)?.rows ?? [];
+        }
+        this.lineStatusMapCache = this.buildLineStatusMap(rows);
+        this.lineStatusAt = Date.now();
+      } catch (e: any) {
+        this.logger.warn(`产线状态上报刷新失败：${e?.message ?? e}`);
+      } finally {
+        this.lineStatusInflight = null;
+      }
+    })();
+    return this.lineStatusInflight;
   }
 
   /** 任意时间写法 → MES 需要的 "YYYY-MM-DD HH:mm:ss"（北京时间） */
@@ -647,7 +698,8 @@ export class MesService {
    *    有工单且有完成数→自停机起始时间起累计生产量 >30 取消标记，否则标记
    */
   private async applyDownStatus(agg: Map<string, StationAgg>, win: { start: string; base: number }): Promise<void> {
-    const statusMap = await this.lineStatusMap();
+    if (this.lineStatusAt === 0) await this.refreshLineStatus();
+    const statusMap = this.lineStatusMapCache;
     if (statusMap.size === 0) return;
     const shiftStartMs = new Date(`${win.start.replace(' ', 'T')}+08:00`).getTime();
     const MARK_THRESHOLD = 30;
@@ -672,7 +724,7 @@ export class MesService {
       }
       pending.push({ a, rec }); // 1.3.1.2 需要查累计生产量
     });
-    const BATCH = 6;
+    const BATCH = 16;
     for (let i = 0; i < pending.length; i += BATCH) {
       await Promise.all(
         pending.slice(i, i + BATCH).map(async ({ a, rec }) => {
@@ -858,7 +910,7 @@ export class MesService {
   /** 看板完整数据（带 25 秒缓存与并发去重） */
   async getDashboard(board: BoardKey): Promise<any> {
     const cached = this.boardCache.get(board);
-    if (cached && Date.now() - cached.at < CACHE_MS) return cached.data;
+    if (cached && Date.now() - cached.at < CACHE_MS) return this.withFreshDownStatus(cached.data);
 
     const inflight = this.boardInflight.get(board);
     if (inflight) return inflight;
@@ -872,6 +924,33 @@ export class MesService {
 
     this.boardInflight.set(board, task);
     return task;
+  }
+
+  /**
+   * 停机状态按「产线状态上报」的 15 秒轮询结果实时覆盖：
+   *  - 看板本体（工单/完成/进度）仍走 40 秒缓存，重算成本高；
+   *  - 停机标记只依赖表数据 + 已缓存的工单/完成数，因此在每次请求时基于副本重算，
+   *    保证前端 60 秒轮询内能拿到不超过 15 秒前的停机状态，且不污染缓存。
+   */
+  private async withFreshDownStatus(data: any): Promise<any> {
+    if (!data?.groups || this.lineStatusAt === 0) return data;
+    try {
+      const copy = structuredClone(data);
+      const agg = new Map<string, any>();
+      copy.groups.forEach((g: any) => {
+        (g.stations ?? []).forEach((st: any) => {
+          delete st.down;
+          delete st.downReason;
+          delete st.downSince;
+          agg.set(`${st.station}|${st.line}`, st);
+        });
+      });
+      const win = this.shiftWindow(new Date());
+      await this.applyDownStatus(agg, win);
+      return copy;
+    } catch {
+      return data;
+    }
   }
 
   /**
