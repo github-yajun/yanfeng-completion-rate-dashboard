@@ -243,6 +243,9 @@ export class MesService implements OnModuleInit {
    */
   private lineStatusMapCache = new Map<string, any>();
   private lineStatusAt = 0;
+  /** 最近一次刷新用的数据源：lark=飞书接口，file=本地回落文件，none=两者都不可用 */
+  private lineStatusSource: 'lark' | 'file' | 'none' = 'none';
+  private lineStatusError = '';
   private lineStatusInflight: Promise<void> | null = null;
   private lineStatusTimer: NodeJS.Timeout | null = null;
   /** 停机起始时间→现在 的累计生产数量缓存：key=产线|起始时间，TTL 60s */
@@ -646,6 +649,7 @@ export class MesService implements OnModuleInit {
     this.lineStatusInflight = (async () => {
       try {
         let rows = await this.fetchLineStatusFromLark();
+        this.lineStatusSource = rows ? 'lark' : 'file';
         if (!rows) {
           // 本地无飞书应用凭据：回落到脚本生成的缓存文件
           const file = join(process.cwd(), '.cache', 'line-status.json');
@@ -655,6 +659,8 @@ export class MesService implements OnModuleInit {
         this.lineStatusMapCache = this.buildLineStatusMap(rows);
         this.lineStatusAt = Date.now();
       } catch (e: any) {
+        this.lineStatusSource = 'none';
+        this.lineStatusError = String(e?.message ?? e);
         this.logger.warn(`产线状态上报刷新失败：${e?.message ?? e}`);
       } finally {
         this.lineStatusInflight = null;
@@ -1255,6 +1261,13 @@ export class MesService implements OnModuleInit {
       shift: win.night ? '晚班' : '早班',
       fetchTime,
       base: win.base,
+      // 停机数据源自检：前端据此区分「真的没停机」和「没接到数据」
+      lineStatus: {
+        source: this.lineStatusSource,
+        lines: this.lineStatusMapCache.size,
+        at: this.lineStatusAt,
+        error: this.lineStatusError,
+      },
       overall: {
         plan: all.plan,
         done: all.done,

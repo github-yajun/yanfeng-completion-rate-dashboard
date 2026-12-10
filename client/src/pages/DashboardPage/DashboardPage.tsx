@@ -704,7 +704,13 @@ export default function DashboardPage({
             {!data && !error && <div className="yf-error">正在从 MES 获取当班工单数据…</div>}
             {data && groups.length === 0 && (
               <div className="yf-error">
-                {downOnly ? '当前没有停机工位' : handoverOnly ? '当前没有延班生产工位' : '当班暂无计入的工单'}
+                {downOnly
+                  ? data.lineStatus && data.lineStatus.source === 'none'
+                    ? '未连接到停机数据源（请检查 FEISHU_APP_ID / FEISHU_APP_SECRET 环境变量）'
+                    : '当前没有停机工位'
+                  : handoverOnly
+                    ? '当前没有延班生产工位'
+                    : '当班暂无计入的工单'}
               </div>
             )}
             {groupNodes}

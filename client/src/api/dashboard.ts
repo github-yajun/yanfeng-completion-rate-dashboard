@@ -89,6 +89,8 @@ export interface Section {
 }
 
 export interface DashboardData {
+  /** 停机数据源状态（source=none 表示没接到数据，不是真的没停机） */
+  lineStatus?: { source: 'lark' | 'file' | 'none'; lines: number; at: number; error?: string };
   board: BoardKey;
   subtitle: string;
   dateText: string;
