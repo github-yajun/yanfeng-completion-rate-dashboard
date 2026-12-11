@@ -46,6 +46,8 @@ export interface Station {
   downReason?: string;
   /** 问题类型（与停机原因同行展示，位于其左侧） */
   downType?: string;
+  /** 本次刷新才转为停机：显示「New! · 停机」，只在第一次刷新出现 */
+  downNew?: boolean;
   /** 停机起始时间（开始时间，缺失时用记录时间） */
   downSince?: string;
   /** 线别（显示在产线代码右侧，空串不渲染） */

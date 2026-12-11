@@ -29,6 +29,7 @@ const RoutesComponent = () => {
         {/* 专题看板：组内过滤，分组保持不变 */}
         <Route path="yctj" element={<DashboardPage board="all" filter="down" />} />
         <Route path="ybsc" element={<DashboardPage board="all" filter="handover" />} />
+        <Route path="hglyc" element={<DashboardPage board="all" filter="pass" />} />
       </Route>
       {/* 配置页不进 Dashboard 布局：整页独立，避免被看板的滚动容器裁切 */}
       <Route path="config" element={<ConfigPage />} />

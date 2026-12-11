@@ -165,6 +165,8 @@ interface StationAgg {
   downReason?: string;
   /** 问题类型（选择题，来自同一张表） */
   downType?: string;
+  /** 本次刷新才转为停机（用于卡片显示「New! · 停机」，只出现一次） */
+  downNew?: boolean;
   /** 停机起始时间（取表格「开始时间」，缺失时回落到记录时间） */
   downSince?: string;
   /** 线别（来自班组长维护，按产线代码匹配；空串表示未维护，前端隐藏） */
@@ -248,6 +250,8 @@ export class MesService implements OnModuleInit {
   private lineStatusError = '';
   private lineStatusInflight: Promise<void> | null = null;
   private lineStatusTimer: NodeJS.Timeout | null = null;
+  /** 上一轮各工位是否处于停机：key=station|line，用于识别「刚转为停机」 */
+  private prevDownState = new Map<string, boolean>();
   /** 停机起始时间→现在 的累计生产数量缓存：key=产线|起始时间，TTL 60s */
   private prodQtyCache = new Map<string, { at: number; qty: number }>();
   // 产线代码 → 产线名称全表（配置页展示用），10 分钟缓存
@@ -762,7 +766,10 @@ export class MesService implements OnModuleInit {
     if (statusMap.size === 0) return;
     const shiftStartMs = new Date(`${win.start.replace(' ', 'T')}+08:00`).getTime();
     const MARK_THRESHOLD = 30;
+    const keyOf = (a: StationAgg) => `${a.station}|${a.line}`;
     const mark = (a: StationAgg, rec: any) => {
+      // 上一轮不是停机、这一轮是 → 视为「刚停机」，卡片显示 New!（只出现一次）
+      a.downNew = !this.prevDownState.get(keyOf(a));
       a.down = true;
       a.downType = rec.type || '';
       a.downReason = rec.reason || '';
@@ -811,6 +818,8 @@ export class MesService implements OnModuleInit {
         }),
       );
     }
+    // 本轮结束：记录每个工位的最新停机状态，下一轮据此判断是否「刚停机」
+    agg.forEach((a, key) => this.prevDownState.set(key, !!a.down));
   }
 
   /** MES 返回行的统一过滤规则（产线精确匹配 / 有效状态 / 未删除 / 排除 COGI） */
@@ -1014,6 +1023,7 @@ export class MesService implements OnModuleInit {
           delete st.down;
           delete st.downReason;
           delete st.downSince;
+          delete st.downNew;
           agg.set(`${st.station}|${st.line}`, st);
         });
       });

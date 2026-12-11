@@ -30,6 +30,7 @@ const SUBTITLE_MENU: { label: string; path: string; match: { board?: BoardKey; f
   // 以下两项按数据动态显示
   { label: '异常停机', path: '/yctj', match: { board: 'all', filter: 'down' } },
   { label: '延班生产', path: '/ybsc', match: { board: 'all', filter: 'handover' } },
+  { label: '合格率异常', path: '/hglyc', match: { board: 'all', filter: 'pass' } },
 ];
 
 const BOARDS: { key: BoardKey; subtitle: string }[] = [
@@ -183,7 +184,7 @@ function StationCard({
         <div className="yf-down-block">
           {/* 停机状态：靠左「停机」+ 靠右停机时间（与完成率同字号、红色） */}
           <div className="yf-down-row">
-            <span className="yf-down-tag">停机</span>
+            <span className="yf-down-tag">{s.downNew ? 'New! · 停机' : '停机'}</span>
             {s.downSince && <span className="yf-down-time">{fmtDownTime(s.downSince)}</span>}
           </div>
           {/* 停机原因：字号与产线名称一致，可多行 */}
@@ -302,7 +303,7 @@ function Metric({
   );
 }
 
-type BoardFilter = 'down' | 'handover';
+type BoardFilter = 'down' | 'handover' | 'pass';
 export default function DashboardPage({
   board = 'all',
   filter,
@@ -317,6 +318,7 @@ export default function DashboardPage({
     ) ?? { label: '银河路工厂', path: '/', match: { board: 'all' } };
   const downOnly = filter === 'down';
   const handoverOnly = filter === 'handover';
+  const passOnly = filter === 'pass';
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<Station | null>(null);
@@ -325,7 +327,7 @@ export default function DashboardPage({
   // 副标题下拉菜单开关
   const [menuOpen, setMenuOpen] = useState(false);
   // 全厂停机/延班数量：菜单里"有才显示"的依据（非 all 看板时单独取一次 all）
-  const [menuStats, setMenuStats] = useState<{ down: number; han: number } | null>(null);
+  const [menuStats, setMenuStats] = useState<{ down: number; han: number; pass: number } | null>(null);
   const submenuRef = useRef<HTMLDivElement | null>(null);
   // 点击副标题背景框以外的任何位置，菜单收起
   useEffect(() => {
@@ -507,7 +509,14 @@ export default function DashboardPage({
   useEffect(() => {
     const count = (gs: any[]) => {
       const all = gs.flatMap((g) => g.stations || []);
-      return { down: all.filter((x: any) => x.down).length, han: all.filter((x: any) => x.handover).length };
+      const passN = gs.flatMap((g: any) =>
+        (g.stations || []).filter((x: any) => x.passRate != null && passColor(x.passRate, g.key, rules) !== COLORS.ok),
+      ).length;
+      return {
+        down: all.filter((x: any) => x.down).length,
+        han: all.filter((x: any) => x.handover).length,
+        pass: passN,
+      };
     };
     if (board === 'all') {
       if (data) setMenuStats(count(data.groups || []));
@@ -528,7 +537,13 @@ export default function DashboardPage({
     ? rawGroups
         .map((g) => ({
           ...g,
-          stations: (g.stations || []).filter((x) => (downOnly ? x.down : x.handover)),
+          stations: (g.stations || []).filter((x) => {
+            if (downOnly) return !!x.down;
+            if (handoverOnly) return !!x.handover;
+            // 合格率异常：黄或红（非绿）
+            if (passOnly) return x.passRate != null && passColor(x.passRate, g.key, rules) !== COLORS.ok;
+            return true;
+          }),
         }))
         .filter((g) => g.stations.length > 0)
     : rawGroups;
@@ -635,6 +650,7 @@ export default function DashboardPage({
                     // 没有停机 / 没有延班时，隐藏对应副标题
                     if (item.label === '异常停机') return menuStats ? menuStats.down > 0 : true;
                     if (item.label === '延班生产') return menuStats ? menuStats.han > 0 : true;
+                    if (item.label === '合格率异常') return menuStats ? menuStats.pass > 0 : true;
                     return true;
                   }).map((item) => (
                     <button
