@@ -105,7 +105,7 @@ function baseOf(elapsedMin: number, night: boolean, rest: RestProfile): number {
 
 // 结果缓存 TTL：多屏/多标签同时观看时只打一次 MES。
 // 装配车间单次需查 144 个产线（约 7 秒），40 秒缓存可让 60 秒轮询稳定复用同一次结果
-const CACHE_MS = 40000;
+const CACHE_MS = 30000;
 
 // 烧录 / 标定的可疑品来自 SN 质检（/mes/ext/report/mesProduceSn/query）：
 // qcStatus=20 表示该 SN 被质检判为可疑，按工单号查出的 totalCount 就是该工单的可疑数量。
@@ -732,6 +732,23 @@ export class MesService implements OnModuleInit {
     return total;
   }
 
+
+  /** 组内排序：停机优先（最新停机排最前）→ 延班生产中 → 完成率升序 */
+  private compareStations = (a: any, b: any): number => {
+    const ad = a?.down ? 1 : 0;
+    const bd = b?.down ? 1 : 0;
+    if (ad !== bd) return bd - ad;
+    if (ad && bd) {
+      const am = this.parseMesTime(a.downSince || '');
+      const bm = this.parseMesTime(b.downSince || '');
+      if (am !== bm) return bm - am; // 停机时间倒序：最新的在前
+    }
+    const hx = a?.handover ? 0 : 1;
+    const hy = b?.handover ? 0 : 1;
+    if (hx !== hy) return hx - hy;
+    return (a?.rate ?? 0) - (b?.rate ?? 0);
+  };
+
   /**
    * 停机标记规则（对应需求 1.1 / 1.2 / 1.3 / 1.4）：
    *  - 无命中记录：不标记
@@ -1002,6 +1019,8 @@ export class MesService implements OnModuleInit {
       });
       const win = this.shiftWindow(new Date());
       await this.applyDownStatus(agg, win);
+      // 停机状态可能刚变化，按「停机优先 + 停机时间倒序」重排组内顺序
+      copy.groups.forEach((g: any) => (g.stations ?? []).sort(this.compareStations));
       return copy;
     } catch {
       return data;
@@ -1203,15 +1222,8 @@ export class MesService implements OnModuleInit {
         const stations = g.stations
           .map(([st, line]) => agg.get(`${st}|${line}`))
           .filter(Boolean)
-          // 排序：延班生产中的工位置顶，其余按完成率从低到高
-          .sort((a, b) => {
-            const x = a as StationAgg;
-            const y = b as StationAgg;
-            const hx = x.handover ? 0 : 1;
-            const hy = y.handover ? 0 : 1;
-            if (hx !== hy) return hx - hy;
-            return x.rate - y.rate;
-          }) as StationAgg[];
+          // 排序：停机置顶（按停机时间倒序）→ 延班生产中 → 其余按完成率升序
+          .sort(this.compareStations) as StationAgg[];
         const s = sum(stations);
         const rate = rateOf(s);
         return {

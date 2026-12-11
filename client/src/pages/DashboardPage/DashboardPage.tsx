@@ -373,7 +373,7 @@ export default function DashboardPage({
     setData(null);
     setDetail(null);
     load();
-    const timer = setInterval(load, 60000); // 每 60 秒刷新
+    const timer = setInterval(load, 20000); // 每 20 秒刷新（服务端缓存 30 秒，停机 15 秒）
     return () => clearInterval(timer);
   }, [board]);
 
