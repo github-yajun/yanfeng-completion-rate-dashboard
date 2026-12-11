@@ -547,20 +547,13 @@ export default function DashboardPage({
         }))
         .filter((g) => g.stations.length > 0)
     : rawGroups;
-  // 仅在「合格率异常」看板：组内红色合格率排在黄色之前（同色再按完成率升序）
+  // 仅在「合格率异常」看板：组内按合格率升序（低合格率在前，缺失值垫底）
   if (passOnly) {
-    const sev = (rate: number | null, craft: string) => {
-      const c = rate == null ? '' : passColor(rate, craft, rules);
-      if (c === COLORS.danger) return 0; // 红
-      if (c === COLORS.warn) return 1; // 黄
-      return 2;
-    };
     groups.forEach((g) => {
       g.stations.sort((a, b) => {
-        const sa = sev(a.passRate, g.key);
-        const sb = sev(b.passRate, g.key);
-        if (sa !== sb) return sa - sb;
-        return (a.rate ?? 0) - (b.rate ?? 0);
+        const ra = a.passRate == null ? Number.POSITIVE_INFINITY : a.passRate;
+        const rb = b.passRate == null ? Number.POSITIVE_INFINITY : b.passRate;
+        return ra - rb;
       });
     });
   }
