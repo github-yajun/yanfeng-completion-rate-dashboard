@@ -754,18 +754,30 @@ export class MesService implements OnModuleInit {
     const pending: Array<{ a: StationAgg; rec: any }> = [];
     agg.forEach((a) => {
       const rec = statusMap.get(String(a.line ?? '').trim().toUpperCase());
-      if (!rec) return; // 1.2 / 1.4
-      if (rec.recordMs >= shiftStartMs) {
-        if (rec.down) mark(a, rec); // 1.1.1
-        return; // 1.1.2.x
-      }
-      // 1.3：最新记录不在本班
-      if (!(a.plan > 0)) return; // 无工单 → 无变化
-      if (a.done === 0) {
-        mark(a, rec); // 1.3.1.1
+      if (!rec) return; // 1.2 / 1.4 未命中
+      // 最新记录为"否"：不标记（1.1.2.1 / 1.1.2.2）
+      if (!rec.down) return;
+      const inShift = rec.recordMs >= shiftStartMs;
+
+      // 无工单：本班记录标记（1.1.1）；跨班记录无变化（1.3 前置条件）
+      if (!(a.plan > 0)) {
+        if (inShift) mark(a, rec);
         return;
       }
-      pending.push({ a, rec }); // 1.3.1.2 需要查累计生产量
+      // 有工单但无完成数：两种情形都标记（1.1.1 / 1.3.1.1）
+      if (a.done === 0) {
+        mark(a, rec);
+        return;
+      }
+
+      /*
+       * 有工单且有完成数：统一做「是否已恢复生产」判定（原 1.3.1.2 提升为通用兜底）。
+       * 现实数据里存在"记录时间在本班、开始时间却填成上一班"的情况
+       * （例：EOL016 记录 12-11 06:48、开始时间 12-10 18:30），
+       * 若只按记录时间分班，这类卡会一直挂着上一班的停机。
+       * 只要停机开始后的累计产量超过阈值即视为已恢复；正在停机的产线产量不会增长，不会被误清。
+       */
+      pending.push({ a, rec });
     });
     const BATCH = 16;
     for (let i = 0; i < pending.length; i += BATCH) {
