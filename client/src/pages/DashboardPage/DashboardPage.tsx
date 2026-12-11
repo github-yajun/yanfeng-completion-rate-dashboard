@@ -547,6 +547,23 @@ export default function DashboardPage({
         }))
         .filter((g) => g.stations.length > 0)
     : rawGroups;
+  // 仅在「合格率异常」看板：组内红色合格率排在黄色之前（同色再按完成率升序）
+  if (passOnly) {
+    const sev = (rate: number | null, craft: string) => {
+      const c = rate == null ? '' : passColor(rate, craft, rules);
+      if (c === COLORS.danger) return 0; // 红
+      if (c === COLORS.warn) return 1; // 黄
+      return 2;
+    };
+    groups.forEach((g) => {
+      g.stations.sort((a, b) => {
+        const sa = sev(a.passRate, g.key);
+        const sb = sev(b.passRate, g.key);
+        if (sa !== sb) return sa - sb;
+        return (a.rate ?? 0) - (b.rate ?? 0);
+      });
+    });
+  }
   const filterCount = filter ? groups.reduce((n, g) => n + g.stations.length, 0) : 0;
   const sections = data?.sections || [];
   // 指标卡数量 = 计划/完成 + 整体 + 各工序分组 + 车间汇总
