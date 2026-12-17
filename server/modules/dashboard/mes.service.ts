@@ -119,7 +119,7 @@ function baseOf(elapsedMin: number, night: boolean, rest: RestProfile): number {
 }
 
 // 结果缓存 TTL：多屏/多标签同时观看时只打一次 MES。
-// 装配车间单次需查 144 个产线（约 7 秒），40 秒缓存可让 60 秒轮询稳定复用同一次结果
+// 60 秒缓存：看板对 MES 的请求频次为 60 秒 / 次（新 MES 单请求约 1.2 秒，全厂构建约 42 秒）
 const CACHE_MS = 60000;
 
 // 烧录 / 标定的可疑品来自 SN 质检（/mes/ext/report/mesProduceSn/query）：
@@ -128,7 +128,7 @@ const CACHE_MS = 60000;
 // 并发 12 路实测 12 个工单 240ms，当班烧录+标定合计约 20~30 张工单，增量约 0.3 秒。
 const SN_QC_SUSPECT = '20';
 const SN_CONCURRENCY = 12;
-const SN_CACHE_MS = 40000;
+const SN_CACHE_MS = 60000;
 
 interface WorkOrderRow {
   no: string;

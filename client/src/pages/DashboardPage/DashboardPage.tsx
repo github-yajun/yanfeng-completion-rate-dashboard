@@ -375,7 +375,7 @@ export default function DashboardPage({
     setData(null);
     setDetail(null);
     load();
-    const timer = setInterval(load, 20000); // 每 20 秒刷新（服务端缓存 30 秒，停机 15 秒）
+    const timer = setInterval(load, 20000); // 每 20 秒取一次（服务端缓存 60 秒：MES 60 秒/次；停机数据 15 秒独立刷新）
     return () => clearInterval(timer);
   }, [board]);
 
