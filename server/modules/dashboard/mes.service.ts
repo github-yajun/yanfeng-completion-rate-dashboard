@@ -273,6 +273,8 @@ export class MesService implements OnModuleInit {
   private lineNameAll: Record<string, string> = {};
   private lineNameAllAt = 0;
   private boardCache = new Map<BoardKey, { at: number; data: any }>();
+  /** 上一次成功构建且非空的结果：MES 整体不可用时兜底返回，避免现场看到 0/0 */
+  private lastGood = new Map<BoardKey, { at: number; data: any }>();
   private boardInflight = new Map<BoardKey, Promise<any>>();
   // SN 可疑数量：按工单号缓存（与看板缓存同频），并做同键并发去重
   private snSuspectCache = new Map<string, { at: number; n: number }>();
@@ -359,7 +361,7 @@ export class MesService implements OnModuleInit {
         },
       );
       req.on('error', reject);
-      req.setTimeout(20000, () => req.destroy(new Error('MES 请求超时')));
+      req.setTimeout(12000, () => req.destroy(new Error('MES 请求超时')));
     });
   }
 
@@ -1014,6 +1016,18 @@ export class MesService implements OnModuleInit {
 
     const task = this.buildDashboard(board)
       .then((data) => {
+        const stationCount = (data?.groups ?? []).reduce((n: number, g: any) => n + (g.stations?.length ?? 0), 0);
+        if (stationCount > 0) {
+          this.lastGood.set(board, { at: Date.now(), data });
+        } else {
+          // 本轮一个工位都没拿到：多为 MES 整体不可用（超时/断开），沿用上次成功数据（30 分钟内）
+          const prev = this.lastGood.get(board);
+          if (prev && Date.now() - prev.at < 30 * 60 * 1000) {
+            const stale = { ...structuredClone(prev.data), stale: true, staleFrom: prev.data.fetchTime };
+            this.boardCache.set(board, { at: Date.now(), data: stale });
+            return stale;
+          }
+        }
         this.boardCache.set(board, { at: Date.now(), data });
         return data;
       })
@@ -1121,6 +1135,7 @@ export class MesService implements OnModuleInit {
     const BATCH = 24;
     for (let i = 0; i < targets.length; i += BATCH) {
       const batch = targets.slice(i, i + BATCH);
+      const before = agg.size;
       const rows = await Promise.all(
         batch.map((t) =>
           this.queryStation(t.station, t.line, t.group, { ...win, base: baseOfCraft(t.group) }, ownerIndex).catch((e: any) => {
@@ -1132,6 +1147,11 @@ export class MesService implements OnModuleInit {
       rows.forEach((r, idx) => {
         if (r) agg.set(batch[idx].key, r);
       });
+      // 首批全部失败：判定 MES 整体不可用，立即退出（否则要等 2~3 分钟才返回空看板）
+      if (i === 0 && agg.size === before) {
+        this.logger.warn(`MES 整体不可用：首个批次 ${batch.length} 个工位全部查询失败，提前结束本次构建`);
+        break;
+      }
     }
 
     /*

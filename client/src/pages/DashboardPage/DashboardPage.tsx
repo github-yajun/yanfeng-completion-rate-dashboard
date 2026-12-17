@@ -684,7 +684,7 @@ export default function DashboardPage({
           </div>
           <div className="yf-meta">
             <div className="yf-d">{data ? `${data.dateText} ${data.shift}` : '加载中…'}</div>
-            <div className="yf-f">{data ? `获取数据 ${data.fetchTime}` : ''}</div>
+            <div className="yf-f">{data ? `获取数据 ${data.fetchTime}${data.stale ? '（MES 暂未响应，显示上次数据）' : ''}` : ''}</div>
           </div>
         </div>
         {!filter && (
