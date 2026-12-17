@@ -120,7 +120,7 @@ function baseOf(elapsedMin: number, night: boolean, rest: RestProfile): number {
 
 // 结果缓存 TTL：多屏/多标签同时观看时只打一次 MES。
 // 装配车间单次需查 144 个产线（约 7 秒），40 秒缓存可让 60 秒轮询稳定复用同一次结果
-const CACHE_MS = 30000;
+const CACHE_MS = 60000;
 
 // 烧录 / 标定的可疑品来自 SN 质检（/mes/ext/report/mesProduceSn/query）：
 // qcStatus=20 表示该 SN 被质检判为可疑，按工单号查出的 totalCount 就是该工单的可疑数量。
@@ -1117,8 +1117,8 @@ export class MesService implements OnModuleInit {
     );
 
     const agg = new Map<string, StationAgg>();
-    // 每批 12 个：首页全量 184 个工位约 12~14 秒跑完，再大容易触发 MES 侧限流
-    const BATCH = 12;
+    // 每批 24 个：新 MES 域名（new-mes.ksmyl.com）单请求约 1.2~1.3 秒，加大并发把构建压回 25 秒内
+    const BATCH = 24;
     for (let i = 0; i < targets.length; i += BATCH) {
       const batch = targets.slice(i, i + BATCH);
       const rows = await Promise.all(
@@ -1149,7 +1149,7 @@ export class MesService implements OnModuleInit {
       const prev = this.prevWindow(new Date());
       const earlyMode = win.elapsedMin <= HANDOVER_EARLY_MIN;
       const candidates = [...agg.values()].filter((a) => a.plan > 0 && a.done === 0);
-      const HBATCH = earlyMode ? 6 : 8;
+      const HBATCH = earlyMode ? 12 : 16;
       for (let i = 0; i < candidates.length; i += HBATCH) {
         const batch = candidates.slice(i, i + HBATCH);
         await Promise.all(
@@ -1189,7 +1189,7 @@ export class MesService implements OnModuleInit {
       const prevWin = this.prevWindow(new Date());
       const runningLines = [...new Set([...agg.values()].filter((a) => !a.handover).map((a) => a.line))];
       const overrunByLine = new Map<string, number>();
-      const OBATCH = 6;
+      const OBATCH = 12;
       for (let i = 0; i < runningLines.length; i += OBATCH) {
         const batch = runningLines.slice(i, i + OBATCH);
         await Promise.all(
