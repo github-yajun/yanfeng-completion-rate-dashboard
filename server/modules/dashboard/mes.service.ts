@@ -10,10 +10,16 @@ import { join } from 'node:path';
  *          返回 resultObject.token；业务请求只需 Cookie: userLoginSid=<token>
  *  - 工单：GET /mes/ext/mesWorkOrder/query  （计划开始时间口径 startTimeStart/endTimeEnd）
  *  - 产线：GET /mes/ext/mesWorkCenter/query （workCenterCode 前缀 LIKE，取 workCenterName）
- *  - 站点 https://1.94.190.109:86 自签证书，跳过校验
+ *  - 站点默认 https://1.94.190.109:86（自签证书跳过校验），可通过环境变量 YF_MES_BASE 覆盖
  */
 
-const MES_BASE = 'https://1.94.190.109:86';
+const DEFAULT_MES_BASE = 'https://1.94.190.109:86';
+
+/** MES 服务地址：优先读取环境变量 YF_MES_BASE，未配置时回落到默认地址（末尾斜杠自动清理） */
+function mesBase(): string {
+  const raw = String(process.env.YF_MES_BASE || '').trim();
+  return (raw || DEFAULT_MES_BASE).replace(/\/+$/, '');
+}
 // 关键：MES 服务端对缺失 User-Agent 的请求返回「系统异常」，必须显式携带
 const MES_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0';
 
@@ -319,12 +325,13 @@ export class MesService implements OnModuleInit {
     params: Record<string, string>,
     extraHeaders: Record<string, string> = {},
   ): Promise<any> {
-    const https = await import('https');
-    const url = new URL(MES_BASE + path);
+    const url = new URL(mesBase() + path);
+    // 按环境变量里配置的协议选择 http / https 模块
+    const lib = await import(url.protocol === 'http:' ? 'http' : 'https');
     Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
 
     return new Promise((resolve, reject) => {
-      const req = https.get(
+      const req = lib.get(
         url.toString(),
         {
           headers: { Accept: 'application/json, text/plain, */*', 'User-Agent': MES_UA, ...extraHeaders },

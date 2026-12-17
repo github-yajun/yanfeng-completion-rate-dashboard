@@ -85,6 +85,7 @@ npm install
 # 1) 配置环境变量（.env.local，已 gitignore）
 #    YF_LOGIN_NAME / YF_LOGIN_PWD       MES 账号
 #    YF_ORGANIZE_CODE                   组织编码，默认 C108
+#    YF_MES_BASE                        MES 服务地址，默认 https://1.94.190.109:86
 #    FEISHU_APP_ID / FEISHU_APP_SECRET  读取多维表格（或 LARK_APP_ID / LARK_APP_SECRET）
 
 # 2) 拉一份 MES 快照供预览使用
@@ -101,6 +102,7 @@ node scripts/preview-server.mjs 5180
 |---|---|---|
 | `YF_LOGIN_NAME` / `YF_LOGIN_PWD` | MES 登录 | 是 |
 | `YF_ORGANIZE_CODE` | MES 组织编码 | 否（默认 C108） |
+| `YF_MES_BASE` | MES 服务地址（http/https 均支持） | 否（默认 `https://1.94.190.109:86`） |
 | `FEISHU_APP_ID` / `FEISHU_APP_SECRET` | 读取多维表格停机数据 | 停机功能必填 |
 | `LINE_STATUS_BASE_TOKEN` / `LINE_STATUS_TABLE_ID` | 停机数据表定位 | 否（有默认值） |
 
