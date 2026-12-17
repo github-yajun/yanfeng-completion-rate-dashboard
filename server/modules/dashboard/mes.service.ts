@@ -15,10 +15,19 @@ import { join } from 'node:path';
 
 const DEFAULT_MES_BASE = 'https://1.94.190.109:86';
 
-/** MES 服务地址：优先读取环境变量 YF_MES_BASE，未配置时回落到默认地址（末尾斜杠自动清理） */
+/**
+ * MES 服务地址：优先读取环境变量 YF_MES_BASE，未配置时回落到默认地址。
+ * 容错处理（控制台粘贴环境变量时的常见问题）：
+ *  - 去掉首尾空白与成对引号（"https://..."、'https://...'）
+ *  - 缺少协议头时自动补 https://（如 1.94.190.109:86）
+ *  - 末尾多余的斜杠自动清理
+ */
 function mesBase(): string {
-  const raw = String(process.env.YF_MES_BASE || '').trim();
-  return (raw || DEFAULT_MES_BASE).replace(/\/+$/, '');
+  let raw = String(process.env.YF_MES_BASE || '').trim();
+  raw = raw.replace(/^["'`]+|["'`]+$/g, '').trim();
+  if (!raw) return DEFAULT_MES_BASE;
+  if (!/^https?:\/\//i.test(raw)) raw = `https://${raw}`;
+  return raw.replace(/\/+$/, '');
 }
 // 关键：MES 服务端对缺失 User-Agent 的请求返回「系统异常」，必须显式携带
 const MES_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0';
