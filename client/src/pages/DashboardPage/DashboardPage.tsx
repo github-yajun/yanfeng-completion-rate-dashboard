@@ -124,6 +124,14 @@ function statusColor(status: string): [string, string] {
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US');
+/** 停机时长（分钟）：结束时间 - 停机时间；无结束时间时不计入 */
+function downMinutes(r: { startAt: string; endAt: string }): number | null {
+  if (!r.startAt || !r.endAt) return null;
+  const ms = (t: string) => new Date(t.replace(' ', 'T') + '+08:00').getTime();
+  const diff = ms(r.endAt) - ms(r.startAt);
+  return Number.isFinite(diff) && diff >= 0 ? Math.round(diff / 60000) : null;
+}
+
 /** 停机时间展示格式：MM/DD hh:mm */
 const fmtDownTime = (t?: string) => {
   if (!t) return '';
@@ -756,38 +764,6 @@ export default function DashboardPage({
         {detail && (
           <div className="yf-detail" onClick={(e) => e.stopPropagation()}>
             {/* 工单详情（原有内容） */}
-        {detail && detail.downRecords && detail.downRecords.length > 0 && (
-          <>
-            <div className="yf-detail-section-title">停机详细</div>
-            <div className="yf-detail-scroll">
-              <table className="yf-detail-table yf-down-detail-table">
-                <thead>
-                  <tr>
-                    <th>序号</th>
-                    <th>停机原因</th>
-                    <th>停机时间</th>
-                    <th>恢复时间</th>
-                    <th>影响人数</th>
-                    <th>上报人</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {detail.downRecords.map((r, i) => (
-                    <tr key={i}>
-                      <td>{i + 1}</td>
-                      <td title={r.reason}>{r.reason || '—'}</td>
-                      <td>{r.startAt || '—'}</td>
-                      <td>{r.endAt || '—'}</td>
-                      <td className="num">{r.impact || '—'}</td>
-                      <td>{r.reporter || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="yf-detail-note">停机明细口径：同一产线当班停线记录，来源「产线状态上报」。</div>
-          </>
-        )}
             <div className="yf-detail-head">
               <div className="yf-detail-title">
                 {detail.station}·{detail.line}·{detail.desc}
@@ -869,6 +845,46 @@ export default function DashboardPage({
               工单明细口径：当班计划开始时间，状态为已发布 / 在加工 / 已完成。
               {detail.orderTotal > detail.orders.length ? ` 当班共 ${detail.orderTotal} 条，仅显示前 ${detail.orders.length} 条。` : ''}
             </div>
+        {detail && detail.downRecords && detail.downRecords.length > 0 && (
+          <>
+            <div className="yf-detail-section-title">停机详细</div>
+            <div className="yf-detail-scroll">
+              <table className="yf-detail-table yf-down-detail-table">
+                <thead>
+                  <tr>
+                    <th>序号</th>
+                    <th>停机原因</th>
+                    <th>停机时长</th>
+                    <th>停机时间</th>
+                    <th>恢复时间</th>
+                    <th>影响人数</th>
+                    <th>上报人</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detail.downRecords.map((r, i) => (
+                    <tr key={i}>
+                      <td>{i + 1}</td>
+                      <td title={r.reason}>{r.reason || '—'}</td>
+                      <td>{downMinutes(r) ?? '—'}</td>
+                      <td>{r.startAt || '—'}</td>
+                      <td>{r.endAt || '—'}</td>
+                      <td className="num">{r.impact || '—'}</td>
+                      <td>{r.reporter || '—'}</td>
+                    </tr>
+                  ))}
+                  <tr className="yf-down-total">
+                    <td />
+                    <td>合计</td>
+                    <td>{detail.downRecords.reduce((sum, r) => sum + (downMinutes(r) ?? 0), 0)}</td>
+                    <td /><td /><td />
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div className="yf-detail-note">停机明细口径：同一产线当班停线记录，来源「产线状态上报」。</div>
+          </>
+        )}
           </div>
         )}
       </div>

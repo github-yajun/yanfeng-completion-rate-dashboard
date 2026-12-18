@@ -587,3 +587,4 @@
   margin: 2px 0 6px;
 }
 .yf-down-detail-table { margin-bottom: 8px; }
+.yf-down-total td { font-weight: 600; color: var(--blue); background: rgba(0,78,162,.04); }
