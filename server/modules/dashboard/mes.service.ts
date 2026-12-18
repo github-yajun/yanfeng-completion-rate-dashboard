@@ -835,18 +835,24 @@ export class MesService implements OnModuleInit {
        */
       if (endMs > 0) {
         if (startMs >= shiftStartMs && endMs >= startMs && endMs <= shiftEndMs) {
-          a.downRecoveredMin = Math.max(1, Math.ceil((endMs - startMs) / 60000));
           const line = String(a.line ?? '').trim().toUpperCase();
-          a.downRecords = (this.lineStatusHistory.get(line) ?? [])
+          const valid = (this.lineStatusHistory.get(line) ?? [])
             .filter((r) => this.parseMesTime(r.startAt || '') >= shiftStartMs && this.parseMesTime(r.endAt || '') > 0)
-            .slice(0, 50)
-            .map((r) => ({
-              reason: [r.type, r.reason].filter(Boolean).join('·'),
-              startAt: r.startAt || '',
-              endAt: r.endAt || '',
-              impact: r.impact || '',
-              reporter: r.reporter || '',
-            }));
+            .slice(0, 50);
+          // 卡片徽标与详情合计保持一致：取所有当班停机记录的累计分钟数，而非最后一条
+          const totalMin = valid.reduce((sum, r) => {
+            const s2 = this.parseMesTime(r.startAt || '');
+            const e2 = this.parseMesTime(r.endAt || '');
+            return sum + Math.max(0, Math.ceil((e2 - s2) / 60000));
+          }, 0);
+          a.downRecoveredMin = Math.max(1, totalMin);
+          a.downRecords = valid.map((r) => ({
+            reason: [r.type, r.reason].filter(Boolean).join('·'),
+            startAt: r.startAt || '',
+            endAt: r.endAt || '',
+            impact: r.impact || '',
+            reporter: r.reporter || '',
+          }));
         }
         return;
       }
