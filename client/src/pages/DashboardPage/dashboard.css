@@ -575,3 +575,6 @@
   .yf-submenu { min-width: 140px; }
   .yf-submenu-item { padding: 7px 10px; font-size: 13px; }
 }
+
+.yf-down-detail-table th:nth-child(n) { width: auto; }
+.yf-down-detail-table td { white-space: nowrap; }

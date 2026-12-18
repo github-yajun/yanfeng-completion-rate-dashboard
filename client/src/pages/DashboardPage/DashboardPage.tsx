@@ -753,7 +753,40 @@ export default function DashboardPage({
         </div>
         </div>
 
-        {detail && (
+        {detail && detail.downRecords && detail.downRecords.length > 0 ? (
+          <div className="yf-detail" onClick={(e) => e.stopPropagation()}>
+            <div className="yf-detail-head">
+              <div className="yf-detail-title">停机详细</div>
+            </div>
+            <div className="yf-detail-scroll">
+              <table className="yf-detail-table yf-down-detail-table">
+                <thead>
+                  <tr>
+                    <th>序号</th>
+                    <th>停机原因</th>
+                    <th>停机时间</th>
+                    <th>恢复时间</th>
+                    <th>影响人数</th>
+                    <th>上报人</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detail.downRecords.map((r, i) => (
+                    <tr key={i}>
+                      <td>{i + 1}</td>
+                      <td title={r.reason}>{r.reason || '—'}</td>
+                      <td>{r.startAt || '—'}</td>
+                      <td>{r.endAt || '—'}</td>
+                      <td className="num">{r.impact || '—'}</td>
+                      <td>{r.reporter || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="yf-detail-note">停机明细口径：同一产线当班停线记录，来源「产线状态上报」。</div>
+          </div>
+        ) : detail && (
           <div className="yf-detail" onClick={(e) => e.stopPropagation()}>
             <div className="yf-detail-head">
               <div className="yf-detail-title">

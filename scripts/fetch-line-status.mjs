@@ -55,6 +55,8 @@ const out = rows.map((r) => ({
   type: String(pick(r['问题类型']) || '').trim(),
   startAt: pick(r['开始时间']) || null,
   endAt: pick(r['结束时间']) || null,
+  impact: pick(r['影响人数']),
+  reporter: pick(r['工作人员']),
   // 记录时间：优先专用「记录时间」字段，其次系统「创建时间」；都没有时回落到「开始时间」
   recordAt: pick(r['记录时间']) || pick(r['创建时间']) || pick(r['开始时间']) || null,
   recordId: r.record_id,

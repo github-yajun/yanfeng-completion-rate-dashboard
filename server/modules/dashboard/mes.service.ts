@@ -186,6 +186,8 @@ interface StationAgg {
   downSince?: string;
   /** 当班停线、当班恢复时的累计停机分钟数（向上取整）；用于在「存在延班」位置显示「停机 N 分钟」 */
   downRecoveredMin?: number;
+  /** 停机明细（同一产线当班停线记录），点击卡片时展示「停机详细」 */
+  downRecords?: Array<{ reason: string; startAt: string; endAt: string; impact: string; reporter: string }>;
   /** 线别（来自班组长维护，按产线代码匹配；空串表示未维护，前端隐藏） */
   lineLevel: string;
   /** 当班班组长（早班取 dayLeader、晚班取 nightLeader；空串表示未维护，前端隐藏） */
@@ -261,6 +263,8 @@ export class MesService implements OnModuleInit {
    * 每 15 秒刷新一次；本地无 LARK_APP_ID/SECRET 时回落到 .cache/line-status.json。
    */
   private lineStatusMapCache = new Map<string, any>();
+  /** 同一产线的停机记录（按记录时间倒序），供「停机详细」浮层使用 */
+  private lineStatusHistory = new Map<string, any[]>();
   private lineStatusAt = 0;
   /** 最近一次刷新用的数据源：lark=飞书接口，file=本地回落文件，none=两者都不可用 */
   private lineStatusSource: 'lark' | 'file' | 'none' = 'none';
@@ -660,6 +664,8 @@ export class MesService implements OnModuleInit {
           startAt: typeof startRaw === 'number' ? this.bjString(startRaw) : pick(startRaw) || null,
           // 结束时间已填写 = 已恢复生产
           endAt: typeof endRaw === 'number' ? this.bjString(endRaw) : pick(endRaw) || null,
+          impact: pick(f['影响人数']),
+          reporter: pick(f['工作人员']),
           recordMs: createdMs,
           recordAt: createdMs ? this.bjString(createdMs) : null,
           recordId: it?.record_id,
@@ -684,6 +690,21 @@ export class MesService implements OnModuleInit {
           rows = JSON.parse(raw)?.rows ?? [];
         }
         this.lineStatusMapCache = this.buildLineStatusMap(rows);
+        const hist = new Map<string, any[]>();
+        rows.forEach((r: any) => {
+          const line = String(r?.line ?? '').trim().toUpperCase();
+          if (!line) return;
+          const list = hist.get(line) ?? [];
+          list.push(r);
+          hist.set(line, list);
+        });
+        hist.forEach((list, key) =>
+          hist.set(
+            key,
+            list.sort((a, b) => (b.recordMs ?? 0) - (a.recordMs ?? 0)).slice(0, 50),
+          ),
+        );
+        this.lineStatusHistory = hist;
         this.lineStatusAt = Date.now();
       } catch (e: any) {
         this.lineStatusSource = 'none';
@@ -815,6 +836,17 @@ export class MesService implements OnModuleInit {
       if (endMs > 0) {
         if (startMs >= shiftStartMs && endMs >= startMs && endMs <= shiftEndMs) {
           a.downRecoveredMin = Math.max(1, Math.ceil((endMs - startMs) / 60000));
+          const line = String(a.line ?? '').trim().toUpperCase();
+          a.downRecords = (this.lineStatusHistory.get(line) ?? [])
+            .filter((r) => this.parseMesTime(r.startAt || '') >= shiftStartMs && this.parseMesTime(r.endAt || '') > 0)
+            .slice(0, 50)
+            .map((r) => ({
+              reason: [r.type, r.reason].filter(Boolean).join('·'),
+              startAt: r.startAt || '',
+              endAt: r.endAt || '',
+              impact: r.impact || '',
+              reporter: r.reporter || '',
+            }));
         }
         return;
       }
@@ -1078,6 +1110,7 @@ export class MesService implements OnModuleInit {
           delete st.downSince;
           delete st.downNew;
           delete st.downRecoveredMin;
+          delete st.downRecords;
           agg.set(`${st.station}|${st.line}`, st);
         });
       });

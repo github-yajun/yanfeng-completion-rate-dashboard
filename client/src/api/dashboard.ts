@@ -50,6 +50,8 @@ export interface Station {
   downNew?: boolean;
   /** 当班停线当班恢复：累计停机分钟（向上取整），显示在「存在延班」位置 */
   downRecoveredMin?: number;
+  /** 停机明细：有「停机 N 分钟」标记时点击卡片展示 */
+  downRecords?: Array<{ reason: string; startAt: string; endAt: string; impact: string; reporter: string }>;
   /** 停机起始时间（开始时间，缺失时用记录时间） */
   downSince?: string;
   /** 线别（显示在产线代码右侧，空串不渲染） */
