@@ -753,11 +753,12 @@ export default function DashboardPage({
         </div>
         </div>
 
-        {detail && detail.downRecords && detail.downRecords.length > 0 ? (
+        {detail && (
           <div className="yf-detail" onClick={(e) => e.stopPropagation()}>
-            <div className="yf-detail-head">
-              <div className="yf-detail-title">停机详细</div>
-            </div>
+            {/* 工单详情（原有内容） */}
+        {detail && detail.downRecords && detail.downRecords.length > 0 && (
+          <>
+            <div className="yf-detail-section-title">停机详细</div>
             <div className="yf-detail-scroll">
               <table className="yf-detail-table yf-down-detail-table">
                 <thead>
@@ -785,9 +786,8 @@ export default function DashboardPage({
               </table>
             </div>
             <div className="yf-detail-note">停机明细口径：同一产线当班停线记录，来源「产线状态上报」。</div>
-          </div>
-        ) : detail && (
-          <div className="yf-detail" onClick={(e) => e.stopPropagation()}>
+          </>
+        )}
             <div className="yf-detail-head">
               <div className="yf-detail-title">
                 {detail.station}·{detail.line}·{detail.desc}

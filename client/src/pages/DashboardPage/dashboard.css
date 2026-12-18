@@ -578,3 +578,12 @@
 
 .yf-down-detail-table th:nth-child(n) { width: auto; }
 .yf-down-detail-table td { white-space: nowrap; }
+
+/* 同一浮层内追加「停机详细」区块：保留原工单详情不删除 */
+.yf-detail-section-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--blue);
+  margin: 2px 0 6px;
+}
+.yf-down-detail-table { margin-bottom: 8px; }
