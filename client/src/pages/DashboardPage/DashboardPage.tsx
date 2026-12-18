@@ -208,6 +208,9 @@ function StationCard({
             <div className="yf-card-rate" style={{ color: text }}>{pct(s.rate)}%</div>
           )}
           {!s.handover && !!s.overrunMs && <div className="yf-card-overrun">存在延班</div>}
+          {!s.handover && !!s.downRecoveredMin && (
+            <div className="yf-card-overrun">停机 {s.downRecoveredMin} 分钟</div>
+          )}
         </div>
       </div>
       {s.handover ? (

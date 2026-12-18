@@ -184,6 +184,8 @@ interface StationAgg {
   downNew?: boolean;
   /** 停机起始时间（取表格「开始时间」，缺失时回落到记录时间） */
   downSince?: string;
+  /** 当班停线、当班恢复时的累计停机分钟数（向上取整）；用于在「存在延班」位置显示「停机 N 分钟」 */
+  downRecoveredMin?: number;
   /** 线别（来自班组长维护，按产线代码匹配；空串表示未维护，前端隐藏） */
   lineLevel: string;
   /** 当班班组长（早班取 dayLeader、晚班取 nightLeader；空串表示未维护，前端隐藏） */
@@ -647,6 +649,7 @@ export class MesService implements OnModuleInit {
           return v == null ? '' : String(v);
         };
         const startRaw = f['开始时间'];
+        const endRaw = f['结束时间'];
         const createdMs = Number(it?.created_time ?? 0) || 0;
         rows.push({
           line: pick(f['产线']).trim(),
@@ -655,6 +658,8 @@ export class MesService implements OnModuleInit {
           type: pick(f['问题类型']).trim(),
           // 日期字段接口返回毫秒时间戳，统一转成北京时间字符串
           startAt: typeof startRaw === 'number' ? this.bjString(startRaw) : pick(startRaw) || null,
+          // 结束时间已填写 = 已恢复生产
+          endAt: typeof endRaw === 'number' ? this.bjString(endRaw) : pick(endRaw) || null,
           recordMs: createdMs,
           recordAt: createdMs ? this.bjString(createdMs) : null,
           recordId: it?.record_id,
@@ -793,12 +798,30 @@ export class MesService implements OnModuleInit {
       a.downReason = rec.reason || '';
       a.downSince = rec.startAt || rec.recordAt || '';
     };
+    const nowMs = Date.now();
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const shiftEndMs = shiftStartMs + 12 * 60 * 60 * 1000; // 班次固定 12 小时
     const pending: Array<{ a: StationAgg; rec: any }> = [];
     agg.forEach((a) => {
       const rec = statusMap.get(String(a.line ?? '').trim().toUpperCase());
       if (!rec) return; // 1.2 / 1.4 未命中
+      const startMs = this.parseMesTime(rec.startAt || rec.recordAt || '');
+      const endMs = this.parseMesTime(rec.endAt || '');
+      /*
+       * 结束时间已填写 → 说明已恢复生产：不显示停机标识。
+       * 若为「当班停线、当班恢复」（开始与结束都落在本班内），
+       * 在「存在延班」位置显示累计停机分钟数（向上取整 = 结束时间 - 开始时间）。
+       */
+      if (endMs > 0) {
+        if (startMs >= shiftStartMs && endMs >= startMs && endMs <= shiftEndMs) {
+          a.downRecoveredMin = Math.max(1, Math.ceil((endMs - startMs) / 60000));
+        }
+        return;
+      }
       // 最新记录为"否"：不标记（1.1.2.1 / 1.1.2.2）
       if (!rec.down) return;
+      // 停机已超过 24 小时：默认恢复生产，不显示停机标识
+      if (startMs > 0 && nowMs - startMs > DAY_MS) return;
       const inShift = rec.recordMs >= shiftStartMs;
 
       // 无工单：本班记录标记（1.1.1）；跨班记录无变化（1.3 前置条件）
@@ -1054,6 +1077,7 @@ export class MesService implements OnModuleInit {
           delete st.downReason;
           delete st.downSince;
           delete st.downNew;
+          delete st.downRecoveredMin;
           agg.set(`${st.station}|${st.line}`, st);
         });
       });

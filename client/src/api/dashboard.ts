@@ -48,6 +48,8 @@ export interface Station {
   downType?: string;
   /** 本次刷新才转为停机：显示「New! · 停机」，只在第一次刷新出现 */
   downNew?: boolean;
+  /** 当班停线当班恢复：累计停机分钟（向上取整），显示在「存在延班」位置 */
+  downRecoveredMin?: number;
   /** 停机起始时间（开始时间，缺失时用记录时间） */
   downSince?: string;
   /** 线别（显示在产线代码右侧，空串不渲染） */
